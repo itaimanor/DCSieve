@@ -1,0 +1,8 @@
+# Multi-predicate DCs, a redundant DC, and a singleton.
+!(t0.Group == t1.Group ^ t0.Label != t1.Label)
+!(t0.Label == t1.Label ^ t0.Group != t1.Group)
+!(t0.Group == t1.Group ^ t0.Label != t1.Label ^ t0.Code == t1.Code)
+!(t0.Group == t1.Group ^ t0.Seq < t1.Seq)
+!(t0.Group == t1.Group ^ t0.Label == t1.Label)
+!(t0.Code == t1.Code ^ t0.Flag != t1.Flag)
+!(t0.Group == t1.Group)

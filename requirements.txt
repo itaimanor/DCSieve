@@ -1,0 +1,4 @@
+# Direct dependencies used in the Moriah experiments (Python 3.13.5).
+numpy==2.2.4
+pandas==2.2.3
+z3-solver==4.16.0.0
