@@ -28,4 +28,34 @@ Constraint sets are organized by dataset, data condition, noise level, random se
 
 Noise levels are expressed as percentages. The included random seeds are 7, 31, and 42.
 
-Not all discovery configurations are available for every dataset.
+## Archive coverage
+
+Each archive contains the dataset folder. For example, extracting
+`constraints_ncvoter.zip` here creates `ncvoter/clean/fastadc_10-2.txt`.
+Download the named assets, since GitHub's automatic source archives contain
+the code at the release tag.
+
+| Dataset | DC files | Inputs and injected noise levels (%) |
+| --- | ---: | --- |
+| Airport | 50 | Clean, 0.5, 1, 5 |
+| COMPAS | 55 | Clean, 0.5, 1, 3, 5, 10 |
+| Flight-short | 4 | Naturally dirty |
+| Flights | 41 | Clean, 0.5, 1, 5 |
+| Food | 50 | Clean, 0.5, 1, 5 |
+| Hospital-1k | 5 | Naturally dirty |
+| Hospital | 98 | Clean, 0.5, 1, 3, 5, 7, 10, 20 |
+| NCVoter | 50 | Clean, 0.5, 1, 5 |
+| Tax | 4 | Clean |
+
+Coverage varies by discovery method, approximation and seed. Use only
+available files and match each noisy set to its corresponding data instance.
+
+### COMPAS
+
+The original 31 files cover clean data and 0.5%, 1% and 5% noise. The
+additional 24 files come from the `compas_filtered_rnoise` series at 3% and
+10%, with seeds 7, 31 and 42 and FastADC ε in {0, 0.1, 0.01, 0.001}.
+Only those two noise levels include ε = 0.1. No 7% or 20% inputs are included.
+Treat the additional files as supplementary inputs. Their DC counts differ
+from the corresponding appendix aggregates, so they cannot be used to
+reconstruct those rows exactly.

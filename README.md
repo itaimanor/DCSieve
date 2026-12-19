@@ -4,6 +4,26 @@
 
 DCSieve ranks and filters discovered denial constraints (DCs) for a relational dataset. It takes a CSV file and a set of already discovered two-tuple DCs, computes their quality scores, and constructs a smaller set by score thresholding and logical implication. It does not discover DCs or repair data.
 
+## Research artifact
+
+This repository accompanies *DCSieve: Sifting Discovered Denial Constraints*.
+For a first run, use the synthetic example below. To check a published result,
+start with [NCVoter at FastADC ε = 0.01](experiments/README.md). The example
+covers ranking, filtering, comparison with golden DCs and plotting.
+
+| Task | Instructions |
+| --- | --- |
+| Prepare benchmark data and inject noise | [Datasets](data/README.md) |
+| Download discovered DCs by dataset | [Constraint archives and coverage](constraints/README.md) |
+| Obtain expert reference constraints | [Golden DCs](constraints/golden/README.md) |
+| Evaluate NCVoter and Hospital, compare scores and vary filtering parameters | [Experiments](experiments/README.md) |
+| Measure downstream repair quality | [HoloClean and Independent](experiments/repair/README.md) |
+
+The core CLI uses up to 30,000 rows and a 10-second timeout per implication
+check by default. For larger inputs, version 0.2.0 samples rows uniformly
+without replacement. Use `--sample-rows 0` to score the entire input.
+The repair wrappers run in separate environments.
+
 ## Quick start
 
 Python 3.13.5 is the version used for the Moriah experiments. Python 3.12 is also supported. The direct dependency versions in `requirements.txt` match the experimental environment.
@@ -133,7 +153,7 @@ dcsieve filter --ranking outputs/scores/ranked.csv --score-column combined_score
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--histogram-backend` | `global_evidence` | Exact evidence counting method |
-| `--sample-rows` | `0` | Use all tuples; otherwise sample this many rows |
+| `--sample-rows` | `30000` | Maximum rows to score. Smaller datasets use every row. Use `0` for all rows. |
 | `--sample-type` | `random` | Random or top rows |
 | `--seed` | `42` | Tuple sampling and posterior simulation |
 | `--mc-draws` | `100000` | Posterior Monte Carlo draws |
@@ -176,7 +196,7 @@ By default, DCSieve selects a threshold using the largest drop in the positive s
 | `--threshold` | `0.5` | Combined mode keeps positive scores at or above this value |
 | `--h` | `2` | Bound on implication premise size; use `0` to disable SMT |
 | `--group-strategy` | `maximal` | Test groups of size min(h, accepted count); `all` also tests smaller sizes |
-| `--smt-timeout-ms` | `100000` | Timeout for each solver check; `0` means unlimited |
+| `--smt-timeout-ms` | `10000` | Timeout for each solver check; `0` means unlimited |
 | `--column-types` | Inferred | Override column sorts: `real`, `int`, `string`, `bool` |
 | `--workers-type` | `threading` for filtering | Threads or processes |
 
@@ -238,6 +258,12 @@ outputs/toy/
 Detailed ranking outputs include suppression, all component scores, violation counts, ordered pair counts, cache status and per-DC timings. Filter audit rows include the decision, threshold, source IDs of implication witnesses, and SMT timing and status information. Multiple filtering scores produce a set of CSV and TXT files for each selected score.
 
 Run-settings files record the effective configuration and available library versions. Parallel worker timings are cumulative and can exceed wall-clock time; shared evidence construction is recorded separately from per-DC histogram access. See the timing notes in the runtime JSON files.
+
+## Citation
+
+If you use DCSieve, please cite *DCSieve: Sifting Discovered Denial Constraints*
+by Itai Manor, Nadav Navon, Felix Naumann, Benny Kimelfeld and Amir Gilad.
+See [CITATION.cff](CITATION.cff) for the software citation.
 
 ## Tests
 

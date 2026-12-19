@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Please cite this software when using DCSieve."
+title: "DCSieve: Sifting Discovered Denial Constraints"
+type: software
+version: "0.2.0"
+repository-code: "https://github.com/itaimanor/DCSieve"
+authors:
+  - family-names: Manor
+    given-names: Itai
+  - family-names: Navon
+    given-names: Nadav
+  - family-names: Naumann
+    given-names: Felix
+  - family-names: Kimelfeld
+    given-names: Benny
+  - family-names: Gilad
+    given-names: Amir

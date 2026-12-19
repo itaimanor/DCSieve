@@ -49,7 +49,7 @@ def add_rank_args(p: argparse.ArgumentParser, *, common: bool = True) -> None:
     p.add_argument("--constraints", type=Path, required=True, help="One FastADC/HoloClean DC text file")
     p.add_argument("--all-scores", action="store_true",
                    help="Export five geometric ablations and two arithmetic scores; keep DCSieve order")
-    p.add_argument("--sample-rows", type=int, default=0, help="0 means entire dataset; no tuple-pair subsampling")
+    p.add_argument("--sample-rows", type=int, default=30_000, help="Maximum rows to score (0 uses all rows). All pairs of distinct selected rows are evaluated.")
     p.add_argument("--sample-type", choices=("random", "top"), default="random")
     p.add_argument("--seed", type=int, default=42, help="Tuple-sampling and posterior MC seed")
     p.add_argument("--mc-draws", dest="posterior_samples", type=int, default=100_000)
@@ -205,8 +205,6 @@ def run_rank(a, output_dir: Path | None = None):
     if len(frame) < 2:
         raise ValueError("At least two dataset tuples required")
     n_source = len(frame)
-    if a.sample_rows and a.sample_rows > n_source:
-        raise ValueError(f"--sample-rows {a.sample_rows} exceeds dataset size {n_source}")
     selected = np.arange(n_source)
     if a.sample_rows and a.sample_rows < n_source:
         if a.sample_type == "random":

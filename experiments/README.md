@@ -14,6 +14,27 @@ scores; the combined scores agreed to floating-point rounding precision.
 The filtering and golden-DC evaluation results also matched the expected
 experimental measurements.
 
+## Experimental settings
+
+The defaults in version 0.2.0 follow Section 5.1. Prepare the input instance
+before ranking. For the six Martin benchmarks use the first 15,000 rows
+produced by the [downloader](../data/README.md). For COMPAS use the prepared
+30,000-row instance. Sampling the raw file does not reconstruct that instance.
+
+| Setting | Default |
+| --- | --- |
+| Rows | All rows up to 30,000, otherwise a uniform sample without replacement |
+| Sampling and posterior seed | 42 |
+| Posterior | Beta(1,1), 100,000 draws, α = 0.05 |
+| Score | Weighted geometric mean of SR, PC, confidence and succinctness (0.3, 0.3, 0.3, 0.1) |
+| Filtering | Largest positive-score gap, implication bound 2 |
+| Solver timeout | 10,000 ms per check |
+
+The examples explicitly use `--sample-rows 0` on the prepared 15,000-row
+files. This produces the same rows as the default cap. Noise seeds 7, 31 and
+42 control the input corruption separately. Use the matching discovered DCs
+for each noisy input and consult the [release coverage](../constraints/README.md).
+
 ## Windows setup (CMD)
 
 If Python 3.13 is not installed, download the 64-bit Windows installer from
@@ -281,7 +302,32 @@ dcsieve filter --ranking outputs/hospital_exact/ranking/ranked.csv --filtering-t
 ```
 
 - **Threshold.** Vary `--threshold` from 0 to 1 in steps of 0.05 with `--h 2`. Combined mode keeps positive scores greater than or equal to the threshold. At zero it still excludes zero scores. Use `--filtering-type gap --h 2` for the automatic comparison or `--filtering-type none --h 2` for implication pruning alone.
-- **Implication bound.** Keep `--filtering-type gap` and vary `--h` from 0 through 9. The default is 2. Larger bounds can substantially increase runtime. The timeout applies to each solver check.
+- **Implication bound.** Keep `--filtering-type gap` fixed. The study considered bounds from 0 through 9. The default is 2. Start with 0 and 2 on Hospital. Use a small input for larger bounds.
+
+### Implication search and practical limits
+
+For a candidate preceded by `m` accepted DCs, the default `--group-strategy maximal`
+tests groups of size `min(h, m)` until a witness is found or the groups are
+exhausted. Any implying group remains sufficient when extended with more
+premises. The alternative `--group-strategy all` starts with singletons and
+works up to the bound. At `h = 0` both skip implication.
+
+With 100 accepted DCs and `h = 9`, the default search can require over
+1.9 trillion checks for a single candidate. The timeout applies to each
+solver call. A candidate is retained if no check establishes implication,
+including when some checks return unknown.
+
+Appendix A.4.5 used core-based or hitting-set-based searches for bounds
+other than 0 and 2. The released CLI enumerates combinations. Runtime and
+the first witness found can differ. The appendix also reports a stricter
+recall measure that credits an implication removal only if every recorded
+premise is golden. The evaluator reports ordinary implied recall. To compute
+the stricter measure, count retained discovered goldens plus removed goldens
+whose nonempty `implied_by_source_dc_ids` are all discovered golden IDs,
+then divide by the number of discovered goldens when positive. Use
+`golden_matches.csv` and the corresponding `audit.csv`.
+
+### Comparing settings
 
 Repeat Example 2, step 4, with each run's `audit.csv` and a separate evaluation
 directory. Compare output size, precision, recall and implied recall. For the

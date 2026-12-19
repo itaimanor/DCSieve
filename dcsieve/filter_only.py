@@ -32,7 +32,7 @@ def add_filter_args(p, *, common=True):
     p.add_argument("--individual-threshold", nargs="+", default=None,
                    help='e.g. "PC:0.2,SR:0.2,confidence:0.5"')
     p.add_argument("--h", type=int, default=2, help="Max SMT premise group; 0 disables SMT")
-    p.add_argument("--smt-timeout-ms", type=int, default=100_000,
+    p.add_argument("--smt-timeout-ms", type=int, default=10_000,
                    help="Per-SMT-call timeout, 0 for unlimited; unknown keeps DC")
     p.add_argument("--group-strategy", choices=("maximal", "all"), default="maximal")
     p.add_argument("--column-types", nargs="+", default=None,

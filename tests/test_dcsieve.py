@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from dcsieve import filter_core, histogram_backends, rank_core, rank_only
+from dcsieve import filter_core, filter_only, full_pipeline, histogram_backends, rank_core, rank_only
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "examples" / "toy.csv"
@@ -321,6 +321,18 @@ class RegressionTests(unittest.TestCase):
                 result = subprocess.run([sys.executable, str(ROOT / script), "--help"],
                                         cwd=ROOT, capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_experiment_defaults(self):
+        inputs = ["--data", str(DATA), "--constraints", str(CONSTRAINTS)]
+        rank = rank_only.build_parser().parse_args(inputs)
+        run = full_pipeline.build_parser().parse_args(inputs)
+        filtering = filter_only.build_parser().parse_args(["--ranking", "ranked.csv"])
+        for opts in (rank, run):
+            self.assertEqual(opts.sample_rows, 30_000)
+            self.assertEqual(opts.sample_type, "random")
+        for opts in (filtering, run):
+            self.assertEqual(opts.smt_timeout_ms, 10_000)
+            self.assertEqual(opts.h, 2)
 
     def test_auto_typing_and_resolved_names(self):
         with tempfile.TemporaryDirectory() as temp:

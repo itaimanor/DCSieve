@@ -24,14 +24,29 @@ export WORK="$HOME/dcsieve-repair"
 mkdir -p "$WORK"
 ```
 
-Use UTF-8 CSVs with the same column names, order and row count. Corresponding
+Use UTF-8 CSVs with the same column names and row count. Both wrappers align columns by name. Corresponding
 rows must represent the same original tuple. Remove type suffixes such as
 `(String)` from headers and match attribute names to the constraints.
-Use one HoloClean-format DC per line. For a single-score DCSieve filter run,
-use its `filtered.txt` directly. For the full or Atomicity condition, change
+Use one HoloClean-format DC per line, for example
+`t1&t2&EQ(t1.City,t2.City)&IQ(t1.State,t2.State)`. DCSieve preserves
+the original syntax in `filtered.txt`. The released benchmark DCs already
+use this format. Convert infix constraints such as those in the toy example
+before passing them to HoloClean. For the full or Atomicity condition, change
 `DCS` to the corresponding DC text file and give `RUN` a fresh name. Keep
 the data and repair settings fixed. Record an empty set separately since
 HoloClean requires at least one DC.
+
+## Reading the repair results
+
+| Measure | HoloClean · `summary.csv` | Independent · `set_results_detailed.csv` |
+| --- | --- | --- |
+| F1 | `repair_f1` | `deletion_f1` |
+| Harm | `harm_rate` | `clean_tuple_damage_rate` |
+| Net benefit | `net_wrong_cell_reduction` | `tp_deleted_corrupt` minus `fp_deleted_clean` |
+
+Net benefit counts correct changes minus harmful changes. Independent also
+reports `net_tuple_utility`, which divides this count by the total number of
+input tuples. Use the count for absolute comparisons. Both have the same sign.
 
 ## Environment
 
