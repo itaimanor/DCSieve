@@ -38,7 +38,7 @@ the code at the release tag.
 | Dataset | DC files | Inputs and injected noise levels (%) |
 | --- | ---: | --- |
 | Airport | 50 | Clean, 0.5, 1, 5 |
-| COMPAS | 55 | Clean, 0.5, 1, 3, 5, 10 |
+| COMPAS | 76 | Clean, 0.5, 1, 3, 5, 7, 10 |
 | Flight-short | 4 | Naturally dirty |
 | Flights | 41 | Clean, 0.5, 1, 5 |
 | Food | 50 | Clean, 0.5, 1, 5 |
@@ -52,10 +52,11 @@ available files and match each noisy set to its corresponding data instance.
 
 ### COMPAS
 
-The original 31 files cover clean data and 0.5%, 1% and 5% noise. The
-additional 24 files come from the `compas_filtered_rnoise` series at 3% and
-10%, with seeds 7, 31 and 42 and FastADC ε in {0, 0.1, 0.01, 0.001}.
-Only those two noise levels include ε = 0.1. No 7% or 20% inputs are included.
-Treat the additional files as supplementary inputs. Their DC counts differ
-from the corresponding appendix aggregates, so they cannot be used to
-reconstruct those rows exactly.
+The clean folder contains exact Hydra and FastADC at ε = 0, 0.01 and 0.001.
+The noisy folders contain FastADC at ε = 0, 0.1, 0.01 and 0.001 for each
+of the six noise levels and each seed (7, 31 and 42). Use one file per run.
+
+Ranking counts include all discovered DCs. Filtering input counts exclude
+single-predicate DCs. The archive provides a single set per configuration
+and seed. For overlapping files with equivalent constraints, the original
+release order is preserved to keep source IDs stable.
