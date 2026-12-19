@@ -263,6 +263,27 @@ class RegressionTests(unittest.TestCase):
                         self.assertAlmostEqual(float(row[rank_core.GEO3]), math.prod(
                             float(row[n])**(1/3) for n in ("PC", "SR", "confidence")))
 
+    def test_ablation_exports(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base, extra = Path(temp) / "base", Path(temp) / "extra"
+            args = ("rank", "--data", DATA, "--constraints", CONSTRAINTS)
+            cli(*args, "--out", base)
+            cli(*args, "--out", extra, "--all-scores")
+            for filename in ("ranked.csv", "ranked_detailed.csv"):
+                original, rows = csv_rows(base / filename), csv_rows(extra / filename)
+                self.assertEqual([(r["dc_id"], r["combined_score"]) for r in original],
+                                 [(r["dc_id"], r["combined_score"]) for r in rows])
+                for r in rows:
+                    pc, sr, conf, succ = (float(r[k]) for k in
+                                          ("PC", "SR", "confidence", "succinctness"))
+                    expected = {"no_pc": (sr * conf * succ) ** (1 / 3),
+                                "no_sr": (pc * conf * succ) ** (1 / 3),
+                                "no_confidence": (pc * sr * succ) ** (1 / 3),
+                                "no_pc_sr": math.sqrt(conf * succ)}
+                    for name, value in expected.items():
+                        self.assertNotIn(name, original[0])
+                        self.assertAlmostEqual(float(r[name]), value)
+
     def test_optional_dc_length_limit(self):
         with tempfile.TemporaryDirectory() as temp:
             temp = Path(temp)

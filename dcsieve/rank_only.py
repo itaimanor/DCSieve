@@ -24,6 +24,13 @@ from . import __version__
 
 VERSION = __version__
 SHORT_FIELDS = ["dc_id", "constraint", "PC", "SR", "confidence", "succinctness", "combined_score"]
+ABLATIONS = {
+    core.GEO3: ("PC", "SR", "confidence"),
+    "no_pc": ("SR", "confidence", "succinctness"),
+    "no_sr": ("PC", "confidence", "succinctness"),
+    "no_confidence": ("PC", "SR", "succinctness"),
+    "no_pc_sr": ("confidence", "succinctness"),
+}
 DETAILED_FIELDS = [
     "rank", "dc_id", "source_line", "constraint", "predicate_count", "PC", "SR",
     "confidence", "succinctness", "combined_score", "CS", "pc_sr_status", "cache_status",
@@ -41,7 +48,7 @@ def add_rank_args(p: argparse.ArgumentParser, *, common: bool = True) -> None:
     p.add_argument("--data", type=Path, required=True, help="Dataset CSV")
     p.add_argument("--constraints", type=Path, required=True, help="One FastADC/HoloClean DC text file")
     p.add_argument("--all-scores", action="store_true",
-                   help="Also export Geo3 and arithmetic scores; ranking stays by DCSieve")
+                   help="Export five geometric ablations and two arithmetic scores; keep DCSieve order")
     p.add_argument("--sample-rows", type=int, default=0, help="0 means entire dataset; no tuple-pair subsampling")
     p.add_argument("--sample-type", choices=("random", "top"), default="random")
     p.add_argument("--seed", type=int, default=42, help="Tuple-sampling and posterior MC seed")
@@ -298,7 +305,7 @@ def run_rank(a, output_dir: Path | None = None):
     rows.sort(key=lambda r: (-r["combined_score"], r["source_dc_id"]))
     extra_fields = []
     if a.all_scores:
-        extra_fields.extend((core.GEO3, core.MEAN3, core.MEAN4))
+        extra_fields.extend((*ABLATIONS, core.MEAN3, core.MEAN4))
     for rank, r in enumerate(rows, 1):
         r["rank"] = rank
         r["dc_id"] = r["source_dc_id"]
@@ -307,7 +314,9 @@ def run_rank(a, output_dir: Path | None = None):
         r["CS"] = r["suppression"]
         if a.all_scores:
             values = (r["PC"], r["SR"], r["confidence"], r["succinctness"])
-            r[core.GEO3] = core.weighted_geometric(values[:3], (1/3,) * 3)
+            for name, components in ABLATIONS.items():
+                k = len(components)
+                r[name] = core.weighted_geometric(tuple(r[c] for c in components), (1 / k,) * k)
             r[core.MEAN3] = core.weighted_arithmetic(values[:3], (1/3,) * 3)
             r[core.MEAN4] = core.weighted_arithmetic(values, core.Q4_WEIGHTS)
     _write_csv(files["ranked.csv"], SHORT_FIELDS + extra_fields, rows)

@@ -239,6 +239,55 @@ discovered DCs, of which 512 had at least two predicates. Atomicity retained
 The commands above run DCSieve only. This repository does not include the
 adapted Atomicity implementation.
 
+## Score ablations
+
+After preparing the inputs in Example 1, rank NCVoter once with all scores enabled.
+The second command computes ranking metrics, including average precision (AP),
+with PC omitted.
+
+```cmd
+dcsieve rank --data data/datasets/ncvoter/ncvoter_top_15000.csv --constraints constraints/ncvoter/clean/fastadc_10-2.txt --sample-rows 0 --seed 42 --mc-draws 100000 --alpha 0.05 --prior-alpha 1 --prior-beta 1 --workers 4 --all-scores --out outputs/ncvoter_10-2/ranking_all -v
+python -m experiments.evaluate_goldens --constraints constraints/ncvoter/clean/fastadc_10-2.txt --goldens constraints/golden/ncvoter_holoclean.txt --ranking outputs/ncvoter_10-2/ranking_all/ranked.csv --score-column no_pc --out outputs/ncvoter_10-2/eval_no_pc
+```
+
+Repeat only the evaluation command, changing both `--score-column` and `--out`.
+Use the literal CSV column names from the [score table](../README.md#alternative-scores).
+
+- Use `combined_score` for the baseline.
+- Use `no_pc`, `no_sr`, `no_confidence`, or `no_pc_sr` to omit the indicated components.
+- Use `combined_geometric_pc_sr_confidence` to omit succinctness. All five ablations weight the remaining components equally.
+- Use `combined_arithmetic_pc_sr_confidence_succinctness` to change the mean while keeping the baseline weights.
+
+AP requires only the ranking. For filtering metrics, filter on the same score
+and pass the resulting `audit.csv` to the evaluator with `--audit`.
+
+The full comparison covers 61 FastADC configurations with at least one
+discovered golden DC (21 clean and 40 noisy). The 43-configuration subset
+requires at least half of the golden DCs to be discovered. For noisy data,
+compute AP separately for each seed and average over the same available seeds
+for every score within the configuration.
+
+## Parameter sensitivity
+
+Reuse the saved ranking from Example 2. Write each setting to a distinct directory.
+The first command fixes the threshold at 0.30 and the second isolates the automatic
+gap threshold by disabling implication pruning.
+
+```cmd
+dcsieve filter --ranking outputs/hospital_exact/ranking/ranked.csv --filtering-type combined --threshold 0.30 --h 2 --smt-timeout-ms 10000 --out outputs/hospital_exact/tau_030
+dcsieve filter --ranking outputs/hospital_exact/ranking/ranked.csv --filtering-type gap --h 0 --smt-timeout-ms 10000 --out outputs/hospital_exact/gap_h0
+```
+
+- **Threshold.** Vary `--threshold` from 0 to 1 in steps of 0.05 with `--h 2`. Combined mode keeps positive scores greater than or equal to the threshold. At zero it still excludes zero scores. Use `--filtering-type gap --h 2` for the automatic comparison or `--filtering-type none --h 2` for implication pruning alone.
+- **Implication bound.** Keep `--filtering-type gap` and vary `--h` from 0 through 9. The default is 2. Larger bounds can substantially increase runtime. The timeout applies to each solver check.
+
+Repeat Example 2, step 4, with each run's `audit.csv` and a separate evaluation
+directory. Compare output size, precision, recall and implied recall. For the
+bound comparison, average sizes over seeds within each configuration, then
+over configurations. Compute the relative reduction as
+`1 - mean_size(h) / mean_size(0)`. The evaluator's own reduction uses the
+original candidate set as its denominator.
+
 ## Evaluate other configurations
 
 Substitute the dataset, discovered DC file and corresponding golden file.

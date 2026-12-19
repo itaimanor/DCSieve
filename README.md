@@ -42,22 +42,6 @@ This ranks six multi-predicate DCs, sets aside one single-predicate DC, and reta
 
 The ranked set is in `outputs/toy/ranking/ranked.csv`; the filtered DC set is in `outputs/toy/filtering/filtered.txt`.
 
-## Benchmark Datasets
-
-The benchmark datasets can be obtained from their original sources.
-
-See [Dataset Preparation](data/README.md) for download instructions
-and noise generation.
-
-## Benchmark Constraint Sets
-
-The discovered denial constraint sets used in the
-experimental evaluation are available as dataset-specific
-archives through GitHub Releases.
-
-See [Discovered Denial Constraints](constraints/README.md)
-for download instructions and file organization.
-
 ## Commands
 
 | Command | Input | Operation |
@@ -123,11 +107,25 @@ Succinctness is `min(1, 4 / distinct_symbol_count)`, where symbols are tuple ali
 
 The `combined_score` column contains the DCSieve score. Rankings are sorted in descending DCSieve score, with source DC ID breaking ties.
 
-Use `--all-scores` to also export three-measure geometric (Geo3) and three-/four-measure weighted arithmetic scores. These extra columns do not change the DCSieve ranking order. To apply a filter to an alternative score, or compare filters, select the appropriate `--score-column`.
+### Alternative scores
+
+Add `--all-scores` to `rank` or `run` to export these additional columns in both ranking CSVs. The rows remain ordered by `combined_score`. Each geometric ablation gives **equal weight to each remaining component**, including succinctness when present.
+
+| CSV column | Components | Mean |
+| --- | --- | --- |
+| `no_pc` | SR, C, S | Geometric, equal weights |
+| `no_sr` | PC, C, S | Geometric, equal weights |
+| `no_confidence` | PC, SR, S | Geometric, equal weights |
+| `no_pc_sr` | C, S | Geometric, equal weights |
+| `combined_geometric_pc_sr_confidence` | PC, SR, C | Geometric, equal weights |
+| `combined_arithmetic_pc_sr_confidence` | PC, SR, C | Arithmetic, equal weights |
+| `combined_arithmetic_pc_sr_confidence_succinctness` | PC, SR, C, S | Arithmetic, weights 0.3, 0.3, 0.3, 0.1 |
+
+For filtering, the last three columns also accept the aliases `geo3`, `mean3` and `mean4`, respectively. See [Score ablations](experiments/README.md#score-ablations) for evaluating rankings against golden DCs.
 
 ```bash
 dcsieve rank --data examples/toy.csv --constraints examples/constraints.txt --all-scores --out outputs/scores
-dcsieve filter --ranking outputs/scores/ranked.csv --score-column combined_score geo3 mean3 mean4 --h 0 --out outputs/score_comparison
+dcsieve filter --ranking outputs/scores/ranked.csv --score-column combined_score geo3 no_pc no_sr no_confidence no_pc_sr mean3 mean4 --h 0 --out outputs/score_comparison
 ```
 
 ### Principal options
@@ -167,13 +165,15 @@ Ranking uses dense truth/support histograms with 2^k entries for a k-predicate D
 
 ## Filtering
 
+See [Parameter sensitivity](experiments/README.md#parameter-sensitivity) for examples varying the threshold and implication bound on a saved ranking.
+
 By default, DCSieve selects a threshold using the largest drop in the positive scores, including the final drop to zero. If gaps tie, it chooses the last maximizing position. It then considers the surviving DCs in descending score order and keeps a DC unless it is implied by a group of previously retained DCs with at most `h` members.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--score-column` | `combined_score` | Score to filter; alternative score aliases include `geo3`, `mean3`, `mean4` when exported |
 | `--filtering-type` | `gap` | `gap`, fixed `combined` threshold, `individual` measure thresholds, or `none` (no score filtering) |
-| `--threshold` | `0.5` | Used in combined mode |
+| `--threshold` | `0.5` | Combined mode keeps positive scores at or above this value |
 | `--h` | `2` | Bound on implication premise size; use `0` to disable SMT |
 | `--group-strategy` | `maximal` | Test groups of size min(h, accepted count); `all` also tests smaller sizes |
 | `--smt-timeout-ms` | `100000` | Timeout for each solver check; `0` means unlimited |
