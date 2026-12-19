@@ -1,44 +1,27 @@
 #!/usr/bin/env python3
-"""Download the benchmark datasets from their upstream research artifacts."""
+"""Download the benchmark datasets and verify their experimental contents."""
 
 import argparse
 import csv
 import hashlib
+import json
 import re
 from pathlib import Path
 import shutil
 import tempfile
 from urllib.request import urlopen
 
+HERE = Path(__file__).resolve().parent
+REFERENCES = json.loads((HERE / "reference_datasets.json").read_text(encoding="utf-8"))
 MARTIN = "https://raw.githubusercontent.com/NoSocAlgroc/DCValidity/master/datasets/"
 UNICLEAN = (
     "https://raw.githubusercontent.com/qzkinhit/UniClean-bench-Result/main/"
     "datasets_and_rules/original_datasets/"
 )
-
-# Filename, number of data rows, number of attributes.
-DATASETS = {
-    "airport": ("airport.csv", 55_113, 11),
-    "flight": ("flights.csv", 499_308, 20),
-    "food": ("food.csv", 200_000, 16),
-    "hospital": ("Hospital.csv", 114_919, 15),
-    "ncvoter": ("ncvoter.csv", 675_000, 15),
-    "tax": ("tax500k.csv", 499_999, 15),
-}
-REPAIR = {"flight-short": ("2_flights", 2_376, 7),
-          "hospital-1k": ("1_hospital", 1_000, 19)}
-
-# Preserve the column order of the Hospital-1k files used in our experiments.
-HOSPITAL_CLEAN = (
-    "ProviderNumber HospitalName HospitalOwner City PhoneNumber State Address1 "
-    "Address2 Address3 ZipCode CountyName EmergencyService Condition MeasureName "
-    "HospitalType MeasureCode Stateavg Score Sample"
-).split()
-HOSPITAL_DIRTY = (
-    "ProviderNumber HospitalName Address1 Address2 Address3 City State ZipCode "
-    "CountyName PhoneNumber HospitalType HospitalOwner EmergencyService Condition "
-    "MeasureCode MeasureName Score Sample Stateavg"
-).split()
+REPAIR = {"flight-short": "2_flights", "hospital-1k": "1_hospital"}
+TYPE_SUFFIX = re.compile(r"\((?:String|Integer|Double|Long|Float|Boolean|Date)\)$")
+HOSPITAL_SOURCE_SUFFIX = "cream \ufffdC not a razor)"
+HOSPITAL_REFERENCE_SUFFIX = "cream \ufffd\ufffd\ufffdC not a "
 
 
 def download(url, path):
@@ -47,122 +30,163 @@ def download(url, path):
         shutil.copyfileobj(response, output)
 
 
-def prepare_csv(source, destination, rows, columns, *, prefix=None, header=None,
-                errors="strict", normalize_ncvoter=False):
-    """Validate dimensions, preserving field values and row order."""
+def column_indices(original, expected, dataset):
+    if len(set(original)) != len(original):
+        raise ValueError("Duplicate input column names")
+    if original == expected:
+        return list(range(len(expected)))
+    if dataset == "hospital-1k" and (set(original) == set(expected)
+                                     or set(original) == set(expected) | {"index"}):
+        return [original.index(name) for name in expected]
+    if dataset not in REPAIR:
+        stripped = [TYPE_SUFFIX.sub("", name) for name in original]
+        if dataset == "tax":
+            names = {"FName": "Fname", "LName": "Lname"}
+            stripped = [names.get(name, name) for name in stripped]
+        if stripped == expected or original == [TYPE_SUFFIX.sub("", name) for name in expected]:
+            return list(range(len(expected)))
+    raise ValueError(f"Unexpected schema for {dataset}: {original}")
+
+
+def prepare_csv(source, destination, reference, dataset, *, normalize_source=False,
+                prefix=None):
+    """Prepare an input CSV in the historical schema and row order."""
+    errors = "replace" if normalize_source and dataset in {"ncvoter", "hospital"} else "strict"
     with source.open(encoding="utf-8-sig", errors=errors, newline="") as src, destination.open(
         "w", encoding="utf-8", newline=""
     ) as dst:
         reader = csv.reader(src)
         writer = csv.writer(dst)
         original_header = next(reader)
-        if header is None:
-            header = original_header
-        elif set(original_header) != set(header) | {"index"}:
-            raise ValueError(f"Unexpected Hospital-1k schema: {source.name}")
-        if len(header) != columns or len(set(original_header)) != len(original_header):
-            raise ValueError(f"Unexpected number of columns: {source.name}")
-        indices = [original_header.index(name) for name in header]
-        if normalize_ncvoter:
-            header = [re.sub(r"\((String|Integer)\)$", "", name) for name in header]
-            if header != "c1 c3 c4 c13 c14 c26 c41 c42 c43 c44 c45 c48 c50 c90 c91".split():
-                raise ValueError("Unexpected NCVoter schema")
+        header = reference["header"]
+        indices = column_indices(original_header, header, dataset)
         writer.writerow(header)
         count = 0
         for count, row in enumerate(reader, 1):
             if len(row) != len(original_header):
                 raise ValueError(f"Invalid field count: {source.name}, row {count}")
-            if normalize_ncvoter:
-                # Match the historical NCVoter preparation: only addresses
-                # containing malformed characters lose their two-character suffix.
-                if "\ufffd" in row[5]:
-                    row[5] = row[5][:-2]
+            values = [row[i] for i in indices]
+            if normalize_source:
+                if dataset == "ncvoter":
+                    # Historical preparation truncates malformed c26 addresses.
+                    if "\ufffd" in values[5]:
+                        values[5] = values[5][:-2]
+                elif dataset == "hospital":
+                    # Match the single historical malformed Measure Name value.
+                    i = header.index("Measure Name")
+                    if values[i].endswith(HOSPITAL_SOURCE_SUFFIX):
+                        values[i] = (values[i][:-len(HOSPITAL_SOURCE_SUFFIX)]
+                                     + HOSPITAL_REFERENCE_SUFFIX)
+                elif dataset == "tax":
+                    # Restore the historical experimental CSV representation.
+                    if values[0] == "True":
+                        values[0] = "TRUE"
+                    values[3] = values[3].lstrip()
+                    if values[7].isdigit():
+                        values[7] = values[7].lstrip("0") or "0"
+                    if values[11].endswith(".0"):
+                        values[11] = values[11][:-2]
             if prefix is None or count <= prefix:
-                writer.writerow([row[i] for i in indices])
-        if count != rows:
-            raise ValueError(f"{source.name}: expected {rows} rows, got {count}")
+                writer.writerow(values)
+        expected_rows = reference["rows"] if prefix is None else prefix
+        if (prefix is None and count != expected_rows) or (prefix is not None and count < expected_rows):
+            raise ValueError(f"{source.name}: insufficient or unexpected row count {count}")
 
 
-def verify_ncvoter(full, prefix):
-    # Reference checksums for the actual experimental CSVs.
-    references = (
-        (full, "207f85f88c38d5d7ad2256567483d755c89ad5b59038f9dc6c4e3e99926c2b3e"),
-        (prefix, "fd1904ab6807a8753b843c9ee6c9d06214fdba92ced28b456d4968a27304268f"),
-    )
-    for path, expected in references:
-        digest = hashlib.sha256()
-        with path.open("rb") as f:
-            for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                digest.update(chunk)
-        actual = digest.hexdigest()
-        if actual == expected:
-            print(f"Verified experimental reference: {path.name}")
-        else:
-            raise ValueError(f"{path.name} differs from the experimental reference "
-                             f"(SHA-256: {actual}). No files have been replaced.")
+def sha256(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def verify(path, reference, *, allow_original=False):
+    if not path.is_file():
+        raise ValueError(f"Missing file: {path}")
+    actual = sha256(path)
+    accepted = {reference["sha256"]}
+    if allow_original:
+        accepted.add(reference["original_sha256"])
+    if actual not in accepted:
+        raise ValueError(f"{path}: SHA-256 mismatch\n"
+                         f"  actual:   {actual}\n"
+                         f"  expected: {reference['sha256']}")
+    print(f"Verified experimental reference: {path}", flush=True)
 
 
 def prepare_dataset(name, root, *, overwrite=False):
+    refs = REFERENCES[name]
     target = root / name
     target.mkdir(parents=True, exist_ok=True)
 
+    # Existing copies must pass reference checks before they can be reused.
+    if not overwrite:
+        for reference in refs:
+            path = target / reference["name"]
+            if path.exists():
+                try:
+                    verify(path, reference, allow_original=True)
+                except ValueError as exc:
+                    raise ValueError(f"{exc}\nRun with --datasets {name} --overwrite to prepare fresh files.") from exc
+        if all((target / r["name"]).is_file() for r in refs):
+            return
+
     with tempfile.TemporaryDirectory(dir=target) as directory:
         temp = Path(directory)
-        if name in DATASETS:
-            filename, rows, columns = DATASETS[name]
-            full = temp / filename
-            prefix = temp / f"{Path(filename).stem}_top_15000.csv"
-            if name == "ncvoter":
-                # The experimental CSV was normalized to UTF-8, replacing
-                # malformed source bytes with U+FFFD.
-                raw = temp / "source_ncvoter.csv"
-                download(MARTIN + filename, raw)
-                print("Normalizing NCVoter to match the experimental files")
-                prepare_csv(raw, full, rows, columns, errors="replace",
-                            normalize_ncvoter=True)
-            else:
-                download(MARTIN + filename, full)
-            prepare_csv(full, prefix, rows, columns, prefix=15_000)
-            if name == "ncvoter":
-                verify_ncvoter(full, prefix)
-            prepared = [full, prefix]
+        if name not in REPAIR:
+            full_ref, prefix_ref = refs
+            source = temp / "upstream.csv"
+            full = temp / full_ref["name"]
+            prefix = temp / prefix_ref["name"]
+            download(MARTIN + full_ref["name"], source)
+            prepare_csv(source, full, full_ref, name, normalize_source=True)
+            prepare_csv(full, prefix, prefix_ref, name, prefix=prefix_ref["rows"])
         else:
-            folder, rows, columns = REPAIR[name]
-            prepared = []
-            for condition in ("clean", "dirty"):
-                filename = f"{condition}_index.csv"
-                source = temp / f"source_{filename}"
-                download(f"{UNICLEAN}{folder}/{filename}", source)
-                header = None
-                if name == "hospital-1k":
-                    filename = "hospital_clean.csv" if condition == "clean" else "dirty.csv"
-                    header = HOSPITAL_CLEAN if condition == "clean" else HOSPITAL_DIRTY
-                dest = temp / filename
-                prepare_csv(source, dest, rows, columns, header=header)
-                prepared.append(dest)
+            for condition, reference in zip(("clean", "dirty"), refs):
+                source = temp / f"source_{condition}.csv"
+                download(f"{UNICLEAN}{REPAIR[name]}/{condition}_index.csv", source)
+                prepare_csv(source, temp / reference["name"], reference, name)
 
-        for path in prepared:
-            destination = target / path.name
+        # Validate the complete dataset's outputs before replacing any local file.
+        for reference in refs:
+            verify(temp / reference["name"], reference)
+
+        for reference in refs:
+            destination = target / reference["name"]
             if destination.exists() and not overwrite:
-                print(f"Keeping existing file: {destination}")
+                print(f"Keeping verified file: {destination}")
             else:
-                path.replace(destination)
+                (temp / reference["name"]).replace(destination)
                 print(f"Saved {destination}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    names = [*DATASETS, *REPAIR]
+    names = list(REFERENCES)
     parser.add_argument("--datasets", nargs="+", choices=names, default=names,
                         help="Datasets to prepare (default: all except COMPAS)")
-    parser.add_argument("--out", type=Path,
-                        default=Path(__file__).resolve().parent / "datasets")
-    parser.add_argument("--overwrite", action="store_true",
-                        help="Replace existing files after validation")
+    parser.add_argument("--out", type=Path, default=HERE / "datasets")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--overwrite", action="store_true",
+                      help="Replace existing files only after reference verification")
+    mode.add_argument("--verify-only", action="store_true",
+                      help="Check local files without downloading or modifying them")
     args = parser.parse_args()
-
+    failures = 0
     for name in dict.fromkeys(args.datasets):
-        prepare_dataset(name, args.out, overwrite=args.overwrite)
+        if args.verify_only:
+            for reference in REFERENCES[name]:
+                try:
+                    verify(args.out / name / reference["name"], reference, allow_original=True)
+                except ValueError as exc:
+                    print(f"ERROR: {exc}")
+                    failures += 1
+        else:
+            try:
+                prepare_dataset(name, args.out, overwrite=args.overwrite)
+            except (ValueError, OSError, csv.Error) as exc:
+                print(f"ERROR preparing {name}: {exc}")
+                failures += 1
+    if failures:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

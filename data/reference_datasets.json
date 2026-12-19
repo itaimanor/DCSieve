@@ -1,0 +1,382 @@
+{
+  "airport": [
+    {
+      "name": "airport.csv",
+      "rows": 55113,
+      "header": [
+        "ident(String)",
+        "type(String)",
+        "name(String)",
+        "elevation_ft(String)",
+        "continent(String)",
+        "iso_country(String)",
+        "iso_region(String)",
+        "municipality(String)",
+        "gps_code(String)",
+        "local_code(String)",
+        "coordinates(String)"
+      ],
+      "sha256": "652cad337128528b4c4c741648511b5cac732212959b6b46e7473cb0cbf9b180",
+      "original_sha256": "8b4441bf28655ab8bdfa096bdad0e5f00791a7f9a6a13e2121ea68bbfca4a449"
+    },
+    {
+      "name": "airport_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "ident(String)",
+        "type(String)",
+        "name(String)",
+        "elevation_ft(String)",
+        "continent(String)",
+        "iso_country(String)",
+        "iso_region(String)",
+        "municipality(String)",
+        "gps_code(String)",
+        "local_code(String)",
+        "coordinates(String)"
+      ],
+      "sha256": "7c5bf718f1b68eb1cd1caa5351f0225672a789653985b04454fe670923f19e65",
+      "original_sha256": "7c5bf718f1b68eb1cd1caa5351f0225672a789653985b04454fe670923f19e65"
+    }
+  ],
+  "flight": [
+    {
+      "name": "flights.csv",
+      "rows": 499308,
+      "header": [
+        "Year",
+        "Quarter",
+        "Month",
+        "DayofMonth",
+        "DayOfWeek",
+        "FlightDate",
+        "UniqueCarrier",
+        "AirlineID",
+        "Carrier",
+        "TailNum",
+        "FlightNum",
+        "OriginAirportID",
+        "OriginAirportSeqID",
+        "OriginCityMarketID",
+        "Origin",
+        "OriginCityName",
+        "OriginState",
+        "OriginStateFips",
+        "OriginStateName",
+        "OriginWac"
+      ],
+      "sha256": "731e3a08f3dfc66e30b5b5a016f9442dbba2806a495c11ad1c707b2f34a88873",
+      "original_sha256": "731e3a08f3dfc66e30b5b5a016f9442dbba2806a495c11ad1c707b2f34a88873"
+    },
+    {
+      "name": "flights_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "Year",
+        "Quarter",
+        "Month",
+        "DayofMonth",
+        "DayOfWeek",
+        "FlightDate",
+        "UniqueCarrier",
+        "AirlineID",
+        "Carrier",
+        "TailNum",
+        "FlightNum",
+        "OriginAirportID",
+        "OriginAirportSeqID",
+        "OriginCityMarketID",
+        "Origin",
+        "OriginCityName",
+        "OriginState",
+        "OriginStateFips",
+        "OriginStateName",
+        "OriginWac"
+      ],
+      "sha256": "ab7aa73419760e54ea277a6113c6a535a9a024a3abdf33db74dc9cb86881db89",
+      "original_sha256": "ab7aa73419760e54ea277a6113c6a535a9a024a3abdf33db74dc9cb86881db89"
+    }
+  ],
+  "food": [
+    {
+      "name": "food.csv",
+      "rows": 200000,
+      "header": [
+        "fdc_id(Integer)",
+        "brand_owner(String)",
+        "brand_name(String)",
+        "subbrand_name(String)",
+        "gtin_upc(Integer)",
+        "ingredients(String)",
+        "not_a_significant_source_of(String)",
+        "serving_size(Double)",
+        "serving_size_unit(String)",
+        "household_serving_fulltext(String)",
+        "branded_food_category(String)",
+        "data_source(String)",
+        "package_weight(String)",
+        "modified_date(String)",
+        "available_date(String)",
+        "market_country(String)"
+      ],
+      "sha256": "43cc0e0224e27f07b58b4d8b945927f3649be77a6a110732dc0c5fbe0fad9fe7",
+      "original_sha256": "93dc3dd451f98b8aa92530f2b35039a5063d03754d125a15d055bed79abc1151"
+    },
+    {
+      "name": "food_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "fdc_id(Integer)",
+        "brand_owner(String)",
+        "brand_name(String)",
+        "subbrand_name(String)",
+        "gtin_upc(Integer)",
+        "ingredients(String)",
+        "not_a_significant_source_of(String)",
+        "serving_size(Double)",
+        "serving_size_unit(String)",
+        "household_serving_fulltext(String)",
+        "branded_food_category(String)",
+        "data_source(String)",
+        "package_weight(String)",
+        "modified_date(String)",
+        "available_date(String)",
+        "market_country(String)"
+      ],
+      "sha256": "962e468f686ed3353cd29ea4167290026c698d566540c26870b49328e984c7d9",
+      "original_sha256": "962e468f686ed3353cd29ea4167290026c698d566540c26870b49328e984c7d9"
+    }
+  ],
+  "hospital": [
+    {
+      "name": "Hospital.csv",
+      "rows": 114919,
+      "header": [
+        "Provider Number",
+        "Hospital Name",
+        "City",
+        "State",
+        "ZIP Code",
+        "County Name",
+        "Phone Number",
+        "Hospital Type",
+        "Hospital Owner",
+        "Emergency Service",
+        "Condition",
+        "Measure Code",
+        "Measure Name",
+        "Sample",
+        "StateAvg"
+      ],
+      "sha256": "98a89775dd318c851c8fe5a76148681c4c0a130f898d13c757adf427e55c4ac8",
+      "original_sha256": "98a89775dd318c851c8fe5a76148681c4c0a130f898d13c757adf427e55c4ac8"
+    },
+    {
+      "name": "Hospital_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "Provider Number",
+        "Hospital Name",
+        "City",
+        "State",
+        "ZIP Code",
+        "County Name",
+        "Phone Number",
+        "Hospital Type",
+        "Hospital Owner",
+        "Emergency Service",
+        "Condition",
+        "Measure Code",
+        "Measure Name",
+        "Sample",
+        "StateAvg"
+      ],
+      "sha256": "dfeb762b2fc2ae1c6a3cb85e8f7a4c9733dc976608532271a5cb37264a2b76c2",
+      "original_sha256": "dfeb762b2fc2ae1c6a3cb85e8f7a4c9733dc976608532271a5cb37264a2b76c2"
+    }
+  ],
+  "ncvoter": [
+    {
+      "name": "ncvoter.csv",
+      "rows": 675000,
+      "header": [
+        "c1",
+        "c3",
+        "c4",
+        "c13",
+        "c14",
+        "c26",
+        "c41",
+        "c42",
+        "c43",
+        "c44",
+        "c45",
+        "c48",
+        "c50",
+        "c90",
+        "c91"
+      ],
+      "sha256": "207f85f88c38d5d7ad2256567483d755c89ad5b59038f9dc6c4e3e99926c2b3e",
+      "original_sha256": "207f85f88c38d5d7ad2256567483d755c89ad5b59038f9dc6c4e3e99926c2b3e"
+    },
+    {
+      "name": "ncvoter_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "c1",
+        "c3",
+        "c4",
+        "c13",
+        "c14",
+        "c26",
+        "c41",
+        "c42",
+        "c43",
+        "c44",
+        "c45",
+        "c48",
+        "c50",
+        "c90",
+        "c91"
+      ],
+      "sha256": "fd1904ab6807a8753b843c9ee6c9d06214fdba92ced28b456d4968a27304268f",
+      "original_sha256": "fd1904ab6807a8753b843c9ee6c9d06214fdba92ced28b456d4968a27304268f"
+    }
+  ],
+  "tax": [
+    {
+      "name": "tax500k.csv",
+      "rows": 499999,
+      "header": [
+        "Fname",
+        "Lname",
+        "Gender",
+        "AreaCode",
+        "Phone",
+        "City",
+        "State",
+        "Zip",
+        "MaritalStatus",
+        "HasChild",
+        "Salary",
+        "Rate",
+        "SingleExemp",
+        "MarriedExemp",
+        "ChildExemp"
+      ],
+      "sha256": "6b9f1a2886d9398e678395d0a9959e5ad0bd60f63f7fda947878dd22a4a302b0",
+      "original_sha256": "6b9f1a2886d9398e678395d0a9959e5ad0bd60f63f7fda947878dd22a4a302b0"
+    },
+    {
+      "name": "tax500k_top_15000.csv",
+      "rows": 15000,
+      "header": [
+        "Fname",
+        "Lname",
+        "Gender",
+        "AreaCode",
+        "Phone",
+        "City",
+        "State",
+        "Zip",
+        "MaritalStatus",
+        "HasChild",
+        "Salary",
+        "Rate",
+        "SingleExemp",
+        "MarriedExemp",
+        "ChildExemp"
+      ],
+      "sha256": "0149a4593d856d1d3eb288c99e4c8e7dba659ef199d86fbd0882ee6b008a6d63",
+      "original_sha256": "0149a4593d856d1d3eb288c99e4c8e7dba659ef199d86fbd0882ee6b008a6d63"
+    }
+  ],
+  "flight-short": [
+    {
+      "name": "clean_index.csv",
+      "rows": 2376,
+      "header": [
+        "index",
+        "src",
+        "flight",
+        "sched_dep_time",
+        "act_dep_time",
+        "sched_arr_time",
+        "act_arr_time"
+      ],
+      "sha256": "611a6bb621ebff962e4ff7c42b4c9c4a6733649e1fa03402c573645e7fc1240e",
+      "original_sha256": "7b632aa69d8bd3e0c5dbb06991f4ba6bf124f156484bda0f37a0017c124a170e"
+    },
+    {
+      "name": "dirty_index.csv",
+      "rows": 2376,
+      "header": [
+        "index",
+        "src",
+        "flight",
+        "sched_dep_time",
+        "act_dep_time",
+        "sched_arr_time",
+        "act_arr_time"
+      ],
+      "sha256": "6e2590aa17c02a54a22c8a9877b91cafc2322aeefa1539f75c45111a64cc9f71",
+      "original_sha256": "731d0028a6ff9abe693606623062f631d42d610cbff8e1a1cdbac4581301e4ae"
+    }
+  ],
+  "hospital-1k": [
+    {
+      "name": "hospital_clean.csv",
+      "rows": 1000,
+      "header": [
+        "ProviderNumber",
+        "HospitalName",
+        "HospitalOwner",
+        "City",
+        "PhoneNumber",
+        "State",
+        "Address1",
+        "Address2",
+        "Address3",
+        "ZipCode",
+        "CountyName",
+        "EmergencyService",
+        "Condition",
+        "MeasureName",
+        "HospitalType",
+        "MeasureCode",
+        "Stateavg",
+        "Score",
+        "Sample"
+      ],
+      "sha256": "93236c1266f2ed7515ff8ffb71cef8ad38380e0676d0fce41fa21becdd4bbaa2",
+      "original_sha256": "e359992fe969608478731dc5d7cbb03607e4d1ab57b00d8b6dbd4a4e74f15e28"
+    },
+    {
+      "name": "dirty.csv",
+      "rows": 1000,
+      "header": [
+        "ProviderNumber",
+        "HospitalName",
+        "Address1",
+        "Address2",
+        "Address3",
+        "City",
+        "State",
+        "ZipCode",
+        "CountyName",
+        "PhoneNumber",
+        "HospitalType",
+        "HospitalOwner",
+        "EmergencyService",
+        "Condition",
+        "MeasureCode",
+        "MeasureName",
+        "Score",
+        "Sample",
+        "Stateavg"
+      ],
+      "sha256": "bf247322917fad2bc3bf6e17660bc139478d6360862666ca7757df109b7a8a6a",
+      "original_sha256": "51720367a3914ea1248a8c79b11ab336f9eb650c3e1f3e92dd6c3212dba79db9"
+    }
+  ]
+}

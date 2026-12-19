@@ -19,8 +19,23 @@ python data/download_datasets.py --datasets flight hospital
 ```
 
 Files are saved under `data/datasets/<dataset>/`. No additional Python
-packages are required. The script checks table dimensions and does not
-overwrite existing files.
+packages are required. The script checks the schema, dimensions and reference
+SHA-256 checksums of the prepared files against the experimental CSVs. Existing
+files are reused only if they match the references. Pass `--overwrite` to
+download fresh copies and replace files for the selected dataset after all
+its outputs pass verification.
+
+To check every local benchmark file without downloading or changing anything:
+
+```cmd
+python data/download_datasets.py --verify-only
+```
+
+Use `--datasets` with either mode to restrict the selection. The reference
+checksums and schemas are stored in `reference_datasets.json`. The
+checksums correspond to the original experimental CSV or its equivalent
+UTF-8/CRLF CSV serialization; neither a changed row order nor changed cell
+contents is accepted. A mismatch is reported rather than silently saved.
 
 ### Martin et al. (DCValidity)
 
@@ -42,11 +57,29 @@ containing its first 15,000 data rows in the original order, as used for
 golden-DC evaluation. The complete tables are retained for larger-scale
 experiments.
 
-NCVoter's upstream CSV contains malformed UTF-8 bytes. To follow the
-experimental data preparation, the downloader normalizes it to UTF-8,
-replacing invalid byte sequences with the Unicode replacement character
-(U+FFFD). It checks the SHA-256 of both normalized files against the
-experimental references and warns if either differs.
+The Hospital and NCVoter experimental CSVs used historical data preparation
+that differs from their upstream CSVs. Invalid UTF-8 byte sequences are
+decoded with U+FFFD in these two datasets, and type annotations are removed
+to restore the experimental column names.
+
+- Hospital: the historical malformed value in `Measure Name` ending in
+  `cream �C not a razor)` is restored to the experimental ending
+  `cream ���C not a ` (including the trailing space).
+- NCVoter: the final two characters of addresses (column `c26`) containing
+  U+FFFD are removed, as in the historical preparation.
+
+Tax also has historical preprocessing: the first two column names are
+`Fname` and `Lname`, rather than `FName` and `LName`. Leading whitespace in
+`AreaCode` and leading zeros in numeric `Zip` values are removed, integral
+`Rate` values lose their trailing `.0`, and the first-name value `True`
+is written as `TRUE`. These changes reproduce the experimental CSVs;
+they are not proposed as general-purpose data-cleaning rules.
+
+The Martin datasets are prepared with their original experimental
+headers (including type annotations where the experimental files contain
+them). Header annotations are only adjusted to match the reference schema.
+Both the full and 15,000-row files must match their reference content
+checksums before they are saved.
 
 ### UniClean repair benchmarks
 
