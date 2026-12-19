@@ -1,0 +1,257 @@
+# Experimental evaluation
+
+These utilities evaluate DCSieve's rankings and filtered sets against expert-curated
+golden DCs. They do not perform DC discovery. All commands below are run from
+the repository root, after installing DCSieve as described in the main README.
+
+Both examples were reproduced end to end on Windows using DCSieve 0.1.2,
+Python 3.13.5, NumPy 2.2.4, pandas 2.2.3 and Z3 4.16.0. Both used the
+original experimental CSVs, the full 15,000 tuples, 100,000 posterior draws
+and seed 42. The rankings reproduced the original rank order and component
+scores; the combined scores agreed to floating-point rounding precision.
+The filtering and golden-DC evaluation results also matched the expected
+experimental measurements.
+
+## Windows setup (CMD)
+
+If Python 3.13 is not installed, download the 64-bit Windows installer from
+[Python 3.13.5](https://www.python.org/downloads/release/python-3135/).
+Enable the Python launcher and Add Python to PATH during installation. Open a
+new CMD window, navigate to the repository root, and run:
+
+```cmd
+py -3.13 --version
+py -3.13 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -e .
+dcsieve --version
+```
+
+The environment is local to this repository; it is ignored by Git. On later
+visits, activate it again without recreating it. Python 3.13.5 is the version
+used in the original experimental environment. For Linux/macOS, follow the
+main README.
+
+For figure generation only:
+
+```cmd
+python -m pip install -r experiments/requirements.txt
+```
+
+## Example 1: NCVoter, clean data, approximate FastADC (10^-2)
+
+This configuration illustrates ranking and filtering a set of approximate DCs.
+Of the eight eligible golden DCs, six were discovered; DCSieve places those
+six at ranks 1–6 and retains all of them in a set of seven DCs.
+
+### 1. Prepare inputs
+
+```cmd
+python data/download_datasets.py --datasets ncvoter
+python constraints/download_golden_dcs.py
+```
+
+Download `constraints_ncvoter.zip` from the
+[constraints-v1.0 release](https://github.com/itaimanor/DCSieve/releases/tag/constraints-v1.0).
+Extract it into `constraints/`, preserving its existing folder structure.
+If the archive is already extracted elsewhere, substitute that local path.
+Use the following files:
+
+- `data/datasets/ncvoter/ncvoter_top_15000.csv`
+- `constraints/ncvoter/clean/fastadc_10-2.txt`
+- `constraints/golden/ncvoter_holoclean.txt`
+
+### 2. Rank
+
+```cmd
+dcsieve rank --data data/datasets/ncvoter/ncvoter_top_15000.csv --constraints constraints/ncvoter/clean/fastadc_10-2.txt --sample-rows 0 --seed 42 --mc-draws 100000 --alpha 0.05 --prior-alpha 1 --prior-beta 1 --workers 4 --out outputs/ncvoter_10-2/ranking -v
+```
+
+The input file contains 518 DCs; six single-predicate DCs are set aside, leaving
+512 candidates to rank and filter. All 15,000 tuples are used.
+
+### 3. Filter
+
+```cmd
+dcsieve filter --ranking outputs/ncvoter_10-2/ranking/ranked.csv --filtering-type gap --h 2 --smt-timeout-ms 10000 --out outputs/ncvoter_10-2/filtering -v
+```
+
+### 4. Evaluate and generate figures
+
+```cmd
+python -m experiments.evaluate_goldens --constraints constraints/ncvoter/clean/fastadc_10-2.txt --goldens constraints/golden/ncvoter_holoclean.txt --ranking outputs/ncvoter_10-2/ranking/ranked.csv --audit outputs/ncvoter_10-2/filtering/audit.csv --out outputs/ncvoter_10-2/evaluation --plot
+```
+
+### Reproduced measurements
+
+The complete ranking, filtering and evaluation pipeline reproduced the
+following results.
+
+| Measure | Reproduced value |
+| --- | ---: |
+| Discovered DCs (including single-predicate DCs) | 518 |
+| Ranked candidates | 512 |
+| Discovered goldens / eligible goldens | 6 / 8 |
+| Precision@5 | 1.000 |
+| Precision@10 | 0.600 |
+| Precision@6 | 1.000 |
+| Average precision | 1.000 |
+| nDCG@8 | 1.000 |
+| nDCG@10 | 1.000 |
+| Last golden rank | 6 |
+| Gap threshold | 0.9593 |
+| DCs passing threshold | 7 |
+| DCs removed by implication | 0 |
+| Filtered DCs | 7 |
+| Direct / implication-removed goldens | 6 / 0 |
+| Goldens removed by threshold | 0 |
+| Reduction | 98.63% |
+| Input precision | 0.012 |
+| Filtered precision | 0.857 |
+| Recall | 1.000 |
+| Implied recall | 1.000 |
+| Unknown SMT results | 0 |
+
+Recall is relative to the six discovered goldens, not all eight eligible
+goldens. The paper reports 14 DCs retained by Atomicity, including all six
+discovered goldens (precision 0.429).
+
+## Example 2: Hospital, clean data, exact FastADC
+
+This is a configuration of the paper's ranking and filtering experiments. It is
+useful because the golden DCs are not all at the very top of the ranking, and
+implication removes some of them while preserving implied recall.
+
+### 1. Prepare inputs
+
+```cmd
+python data/download_datasets.py --datasets hospital
+python constraints/download_golden_dcs.py
+```
+
+Download `constraints_hospital.zip` from the
+[constraints-v1.0 release](https://github.com/itaimanor/DCSieve/releases/tag/constraints-v1.0).
+Extract the ZIP into `constraints/`, preserving its existing folder structure.
+If the archive is already extracted elsewhere, substitute that local path in the
+commands. The files used are:
+
+- `data/datasets/hospital/Hospital_top_15000.csv`
+- `constraints/hospital/clean/fastadc_0.txt`
+- `constraints/golden/Hospital_holoclean.txt`
+
+### 2. Rank
+
+```cmd
+dcsieve rank --data data/datasets/hospital/Hospital_top_15000.csv --constraints constraints/hospital/clean/fastadc_0.txt --sample-rows 0 --seed 42 --mc-draws 100000 --alpha 0.05 --prior-alpha 1 --prior-beta 1 --workers 4 --out outputs/hospital_exact/ranking -v
+```
+
+Here all 15,000 tuples are used (the dataset is smaller than the paper's
+30,000-tuple scoring limit). The ranking has 462 multi-predicate DCs. The scoring
+parameters are specified explicitly. The exact global evidence backend is the
+default. Change the number of workers to suit your machine.
+
+### 3. Filter
+
+```cmd
+dcsieve filter --ranking outputs/hospital_exact/ranking/ranked.csv --filtering-type gap --h 2 --smt-timeout-ms 10000 --out outputs/hospital_exact/filtering -v
+```
+
+This uses the automatic gap threshold and implication groups of size at most
+two. The per-check timeout is 10 seconds, as in the paper. A solver result of
+unknown does not justify removing a DC.
+
+### 4. Evaluate and generate figures
+
+```cmd
+python -m experiments.evaluate_goldens --constraints constraints/hospital/clean/fastadc_0.txt --goldens constraints/golden/Hospital_holoclean.txt --ranking outputs/hospital_exact/ranking/ranked.csv --audit outputs/hospital_exact/filtering/audit.csv --out outputs/hospital_exact/evaluation --plot
+```
+
+Omit `--audit` to evaluate ranking alone. Omit `--plot` if figures are not needed.
+
+The script writes `metrics.json`, `golden_matches.csv`, and (with `--plot`)
+`ranking_quality.png/pdf` and `filtering_quality.png/pdf` in the specified
+output directory. These figures show the cumulative retrieval of discovered
+goldens and the effect of filtering on set size and golden recovery. They are
+example-level figures, not automatic reconstructions of the paper's aggregate
+plots.
+
+### Reproduced measurements
+
+The complete ranking, filtering and evaluation pipeline reproduced the
+following results.
+
+| Measure | Reproduced value |
+| --- | ---: |
+| Input DCs | 462 |
+| Discovered goldens / eligible goldens | 35 / 35 |
+| Precision@5 | 0.800 |
+| Precision@10 | 0.600 |
+| Precision@35 | 0.657 |
+| Average precision | 0.692 |
+| nDCG@10 | 0.691 |
+| nDCG@35 | 0.697 |
+| Last golden rank | 145 |
+| Gap threshold | 0.1250 |
+| DCs passing threshold | 248 |
+| DCs removed by implication | 125 |
+| Filtered DCs | 123 |
+| Direct / implication-removed goldens | 22 / 13 |
+| Goldens removed by threshold | 0 |
+| Reduction | 73.38% |
+| Input precision | 0.076 |
+| Filtered precision | 0.179 |
+| Recall | 0.629 |
+| Implied recall | 1.000 |
+| Unknown SMT results | 1 |
+
+The threshold stage retains all 35 discovered goldens before implication.
+The reproduced run recorded one unknown SMT result while testing a
+non-golden DC that was ultimately retained; this did not affect golden
+recovery. Solver unknown counts and runtime may vary across environments.
+
+On the Windows validation machine, the NCVoter example took approximately
+one minute and the Hospital example approximately 31 minutes for ranking
+and filtering combined (four ranking workers, one filtering worker).
+These are indicative durations, not runtime benchmarks.
+
+Running the filter with `--h 0` instead of `--h 2` is a useful
+threshold-only comparison: 248 DCs, precision 35/248, recall 1.0. Use a separate
+output folder for that run and pass its own audit to the evaluator.
+
+## Evaluate other configurations
+
+Substitute the dataset, discovered DC file and corresponding golden file.
+For noisy data, use the noise-generation code in `data/` and the matching
+noise-level and seed directory from the constraints release. Keep the two
+versions aligned. The experiment evaluates the complete multi-predicate
+candidate set, not only the positive-score DCs.
+
+The matching procedure uses the existing DCSieve parser and DC canonicalization:
+predicate order, tuple alias renaming, global tuple exchange, and equivalent
+operand reversal do not affect identity. Attribute capitalization is ignored
+to accommodate the historical golden files (e.g. Tax's FName/Fname); conflicting
+case-only column names in the discovered set are rejected. No arbitrary SMT
+equivalence or implication is used to label a DC golden. The original golden
+IDs and the matching candidate IDs are recorded separately.
+
+- `G`: supplied golden DCs with at least two predicates.
+- `G_f`: those present in the discovered multi-predicate DC set.
+- AP: average precision at the ranks of the `G_f` discovered goldens.
+- P@k, R@k, nDCG@k: at cutoffs 5, 10, G and G_f (positive, distinct cutoffs).
+- Filtering recall: retained goldens divided by G_f.
+- Implied recall: retained goldens plus those removed by successful implication
+  checks recorded in the audit, divided by G_f. The evaluator verifies that
+  recorded premise IDs were retained and preceded the removed DC; it does not
+  rerun the solver or compute a full logical closure.
+
+Undefined quantities are JSON `null` (e.g. recall when G_f = 0, precision for an
+empty output, or ranking metrics when k exceeds the candidate count).
+The evaluator checks that the ranking and audit contain the complete candidate
+set with the original source IDs. Cases where one golden matches multiple
+candidate rows are rejected rather than counted twice.
+
+Alternative score columns present in a ranked CSV can be selected with
+`--score-column NAME`. The evaluator orders by that score descending, preserving
+the input CSV order for ties, as the filter does. When evaluating filtering,
+supply the audit from filtering on that same score column. No ranking
+recomputation is required merely to evaluate an existing score.

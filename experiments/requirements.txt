@@ -1,0 +1,2 @@
+# Optional dependency for --plot (not required for ranking/filtering/evaluation).
+matplotlib==3.10.8
