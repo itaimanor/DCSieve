@@ -1,0 +1,6 @@
+t1&t2&EQ(t1.DecileScore,t2.DecileScore)&IQ(t1.ScoreText,t2.ScoreText)
+t1&t2&EQ(t1.Scale_ID,t2.Scale_ID)&IQ(t1.DisplayText,t2.DisplayText)
+t1&t2&EQ(t1.RecSupervisionLevel,t2.RecSupervisionLevel)&IQ(t1.RecSupervisionLevelText,t2.RecSupervisionLevelText)
+t1&t2&EQ(t1.DisplayText,t2.DisplayText)&IQ(t1.Scale_ID,t2.Scale_ID)
+t1&t2&EQ(t1.RecSupervisionLevelText,t2.RecSupervisionLevelText)&IQ(t1.RecSupervisionLevel,t2.RecSupervisionLevel)
+t1&t2&EQ(t1.FirstName,t2.FirstName)&EQ(t1.LastName,t2.LastName)&EQ(t1.DateOfBirth,t2.DateOfBirth)&IQ(t1.Sex_Code_Text,t2.Sex_Code_Text)

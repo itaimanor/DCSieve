@@ -2,3 +2,5 @@
 !README.md
 !.gitignore
 !manifest.csv
+!/download_golden_dcs.py
+!/golden/
