@@ -42,6 +42,13 @@ This ranks six multi-predicate DCs, sets aside one single-predicate DC, and reta
 
 The ranked set is in `outputs/toy/ranking/ranked.csv`; the filtered DC set is in `outputs/toy/filtering/filtered.txt`.
 
+## Benchmark Datasets
+
+The benchmark datasets can be obtained from their original sources.
+
+See [Dataset Preparation](data/README.md) for download instructions
+and noise generation.
+
 ## Benchmark Constraint Sets
 
 The discovered denial constraint sets used in the
