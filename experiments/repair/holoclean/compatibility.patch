@@ -1,0 +1,52 @@
+--- a/dataset/dbengine.py
++++ b/dataset/dbengine.py
+@@ -3,6 +3,7 @@
+ from multiprocessing import Pool
+ from string import Template
+ import time
++import os
+ 
+ import psycopg2
+ import sqlalchemy as sql
+@@ -17,7 +18,7 @@
+     A wrapper class for postgresql engine.
+     Maintains connections and executes queries.
+     """
+-    def __init__(self, user, pwd, db, host='localhost', port=5432, pool_size=20, timeout=60000):
++    def __init__(self, user, pwd, db, host='localhost', port = int(os.environ.get("PGPORT", "5432")), pool_size=20, timeout=60000):
+         self.timeout = timeout
+         self._pool = Pool(pool_size) if pool_size > 1 else None
+         url = 'postgresql+psycopg2://{}:{}@{}:{}/{}?client_encoding=utf8'
+--- a/dcparser/constraint.py
++++ b/dcparser/constraint.py
+@@ -59,7 +59,7 @@
+         # Find all tuple names used in DC
+         logging.debug('DONE pre-processing constraint: %s', dc_string)
+         for component in split:
+-            if contains_operation(component):
++            if contains_operation(component) is not None:
+                 break
+             else:
+                 self.tuple_names.append(component)
+--- a/domain/domain.py
++++ b/domain/domain.py
+@@ -235,7 +235,7 @@
+         # Iterate over dataset rows.
+         cells = []
+         vid = 0
+-        records = self.ds.get_raw_data().to_records()
++        records = self.ds.get_raw_data().to_records(index=False)
+         self.all_attrs = list(records.dtype.names)
+         for row in tqdm(list(records)):
+             tid = row['_tid_']
+--- a/domain/estimators/naive_bayes.py
++++ b/domain/estimators/naive_bayes.py
+@@ -25,7 +25,7 @@
+ 
+         # TID to raw data tuple for prediction.
+         self._raw_records_by_tid = {}
+-        for row in self.ds.get_raw_data().to_records():
++        for row in self.ds.get_raw_data().to_records(index=False):
+             self._raw_records_by_tid[row['_tid_']] = row
+ 
+     def train(self):

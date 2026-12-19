@@ -1,5 +1,7 @@
 # Experimental evaluation
 
+See [Downstream repair](repair/README.md) for HoloClean and Independent. Those commands use separate Python environments.
+
 These utilities evaluate DCSieve's rankings and filtered sets against expert-curated
 golden DCs. They do not perform DC discovery. All commands below are run from
 the repository root, after installing DCSieve as described in the main README.
