@@ -3,6 +3,8 @@
 
 import argparse
 import csv
+import hashlib
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -45,9 +47,10 @@ def download(url, path):
         shutil.copyfileobj(response, output)
 
 
-def prepare_csv(source, destination, rows, columns, *, prefix=None, header=None):
+def prepare_csv(source, destination, rows, columns, *, prefix=None, header=None,
+                errors="strict", normalize_ncvoter=False):
     """Validate dimensions, preserving field values and row order."""
-    with source.open(encoding="utf-8-sig", newline="") as src, destination.open(
+    with source.open(encoding="utf-8-sig", errors=errors, newline="") as src, destination.open(
         "w", encoding="utf-8", newline=""
     ) as dst:
         reader = csv.reader(src)
@@ -60,18 +63,46 @@ def prepare_csv(source, destination, rows, columns, *, prefix=None, header=None)
         if len(header) != columns or len(set(original_header)) != len(original_header):
             raise ValueError(f"Unexpected number of columns: {source.name}")
         indices = [original_header.index(name) for name in header]
+        if normalize_ncvoter:
+            header = [re.sub(r"\((String|Integer)\)$", "", name) for name in header]
+            if header != "c1 c3 c4 c13 c14 c26 c41 c42 c43 c44 c45 c48 c50 c90 c91".split():
+                raise ValueError("Unexpected NCVoter schema")
         writer.writerow(header)
         count = 0
         for count, row in enumerate(reader, 1):
             if len(row) != len(original_header):
                 raise ValueError(f"Invalid field count: {source.name}, row {count}")
+            if normalize_ncvoter:
+                # Match the historical NCVoter preparation: only addresses
+                # containing malformed characters lose their two-character suffix.
+                if "\ufffd" in row[5]:
+                    row[5] = row[5][:-2]
             if prefix is None or count <= prefix:
                 writer.writerow([row[i] for i in indices])
         if count != rows:
             raise ValueError(f"{source.name}: expected {rows} rows, got {count}")
 
 
-def prepare_dataset(name, root):
+def verify_ncvoter(full, prefix):
+    # Reference checksums for the actual experimental CSVs.
+    references = (
+        (full, "207f85f88c38d5d7ad2256567483d755c89ad5b59038f9dc6c4e3e99926c2b3e"),
+        (prefix, "fd1904ab6807a8753b843c9ee6c9d06214fdba92ced28b456d4968a27304268f"),
+    )
+    for path, expected in references:
+        digest = hashlib.sha256()
+        with path.open("rb") as f:
+            for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual == expected:
+            print(f"Verified experimental reference: {path.name}")
+        else:
+            raise ValueError(f"{path.name} differs from the experimental reference "
+                             f"(SHA-256: {actual}). No files have been replaced.")
+
+
+def prepare_dataset(name, root, *, overwrite=False):
     target = root / name
     target.mkdir(parents=True, exist_ok=True)
 
@@ -81,8 +112,19 @@ def prepare_dataset(name, root):
             filename, rows, columns = DATASETS[name]
             full = temp / filename
             prefix = temp / f"{Path(filename).stem}_top_15000.csv"
-            download(MARTIN + filename, full)
+            if name == "ncvoter":
+                # The experimental CSV was normalized to UTF-8, replacing
+                # malformed source bytes with U+FFFD.
+                raw = temp / "source_ncvoter.csv"
+                download(MARTIN + filename, raw)
+                print("Normalizing NCVoter to match the experimental files")
+                prepare_csv(raw, full, rows, columns, errors="replace",
+                            normalize_ncvoter=True)
+            else:
+                download(MARTIN + filename, full)
             prepare_csv(full, prefix, rows, columns, prefix=15_000)
+            if name == "ncvoter":
+                verify_ncvoter(full, prefix)
             prepared = [full, prefix]
         else:
             folder, rows, columns = REPAIR[name]
@@ -101,7 +143,7 @@ def prepare_dataset(name, root):
 
         for path in prepared:
             destination = target / path.name
-            if destination.exists():
+            if destination.exists() and not overwrite:
                 print(f"Keeping existing file: {destination}")
             else:
                 path.replace(destination)
@@ -115,10 +157,12 @@ def main():
                         help="Datasets to prepare (default: all except COMPAS)")
     parser.add_argument("--out", type=Path,
                         default=Path(__file__).resolve().parent / "datasets")
+    parser.add_argument("--overwrite", action="store_true",
+                        help="Replace existing files after validation")
     args = parser.parse_args()
 
     for name in dict.fromkeys(args.datasets):
-        prepare_dataset(name, args.out)
+        prepare_dataset(name, args.out, overwrite=args.overwrite)
 
 
 if __name__ == "__main__":

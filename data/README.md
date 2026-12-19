@@ -42,6 +42,12 @@ containing its first 15,000 data rows in the original order, as used for
 golden-DC evaluation. The complete tables are retained for larger-scale
 experiments.
 
+NCVoter's upstream CSV contains malformed UTF-8 bytes. To follow the
+experimental data preparation, the downloader normalizes it to UTF-8,
+replacing invalid byte sequences with the Unicode replacement character
+(U+FFFD). It checks the SHA-256 of both normalized files against the
+experimental references and warns if either differs.
+
 ### UniClean repair benchmarks
 
 Source: [UniClean benchmark](https://github.com/qzkinhit/UniClean-bench-Result)
