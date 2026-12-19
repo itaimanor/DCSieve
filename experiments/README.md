@@ -218,6 +218,27 @@ Running the filter with `--h 0` instead of `--h 2` is a useful
 threshold-only comparison: 248 DCs, precision 35/248, recall 1.0. Use a separate
 output folder for that run and pass its own audit to the evaluator.
 
+## Atomicity baseline
+
+We adapted the Atomicity test from Martin et al.,
+[How and Why False Denial Constraints are Discovered](https://www.vldb.org/pvldb/vol18/p3477-martin.pdf)
+(PVLDB 2025). See “Discover all atomic sets of predicates” in the
+[DCValidity notebook](https://github.com/NoSocAlgroc/DCValidity/blob/master/results.ipynb).
+
+We applied the test directly to the discovered DCs, including those beyond
+the notebook’s enumeration depth. We retained the original statistical
+criterion and its two-standard-deviation threshold.
+
+The DCValidity notebook automatically retains single-predicate DCs.
+For the comparison against golden DCs, we set these aside before evaluating
+either Atomicity or DCSieve. For example, the NCVoter run above had 518
+discovered DCs, of which 512 had at least two predicates. Atomicity retained
+14 of those 512, including all six discovered multi-predicate goldens
+(precision 6/14, recall 6/6).
+
+The commands above run DCSieve only. This repository does not include the
+adapted Atomicity implementation.
+
 ## Evaluate other configurations
 
 Substitute the dataset, discovered DC file and corresponding golden file.
