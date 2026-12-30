@@ -30,17 +30,12 @@ below use separate paths and also support plotting.
 - The examples reproduce individual configurations. The plots show these
   runs separately. They do not aggregate all configurations in the paper.
 - The [archives](../constraints/README.md) supply discovery output. FastADC,
-  Hydra and the adapted [Atomicity test](#atomicity-baseline) are external.
+  Hydra and the [Atomicity test](#atomicity-baseline) are external.
 - [HoloClean and MuSe-Independent](repair/README.md) run in separate
   environments. The wrappers evaluate a supplied set of DCs. They do not
   generate the size-matched control sets in Section 5.3.
 - [Runtime and sampling](../constraints/README.md#runtime-and-sampling)
   describes the additional inputs and sample construction for Section 5.4.
-
-The December 25, 2026 [full paper](../full_version.pdf) predates corrections
-to the ranking counts and repair comparison. In Figure 3 of that version,
-518 is the number of discovered NCVoter DCs. Six have a single predicate,
-leaving 512 ranked candidates.
 
 ## Experimental settings
 

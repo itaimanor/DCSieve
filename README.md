@@ -123,9 +123,6 @@ To repeat the check, add `--out outputs/ncvoter_repeat` or use another new direc
 | §5.4 · Runtime and sampling | [Constraint sets and sampling instructions](constraints/README.md#runtime-and-sampling) |
 | §5.5 · Design choices | [Score ablations](experiments/README.md#score-ablations) and [filter settings](experiments/README.md#parameter-sensitivity) |
 
-The [experiment guide](experiments/README.md#scope) explains which results
-the code reproduces and where the linked paper differs.
-
 ## Tests
 
 Run the [test suite](tests/) locally without downloading benchmark data.
