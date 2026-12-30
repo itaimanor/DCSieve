@@ -1,4 +1,4 @@
-# Independent tuple-deletion repair
+# MuSe-Independent tuple-deletion repair
 
 Follow the [shared setup](../README.md) first. This is the standalone 1.1.7
 implementation for one relation and two tuple variables. It implements

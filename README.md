@@ -1,290 +1,141 @@
 # DCSieve
 
 [![Tests](https://github.com/itaimanor/DCSieve/actions/workflows/tests.yml/badge.svg)](https://github.com/itaimanor/DCSieve/actions/workflows/tests.yml)
+[Full paper](full_version.pdf) · [CLI reference](docs/cli.md) · [Experiments](experiments/README.md) · [Software release](https://github.com/itaimanor/DCSieve/releases/tag/v0.2.0)
 
-DCSieve ranks and filters discovered denial constraints (DCs) for a relational dataset. It takes a CSV file and a set of already discovered two-tuple DCs, computes their quality scores, and constructs a smaller set by score thresholding and logical implication. It does not discover DCs or repair data.
+DCSieve ranks and filters discovered denial constraints (DCs). Given a CSV
+file and a set of two-tuple DCs, it scores each rule by how strongly its
+predicates depend on one another, how reliably the rule holds and how
+simply it can be stated. It then removes low-scoring DCs and
+those implied by a few higher-ranked ones, recording why each was removed.
 
-## Research artifact
-
-This repository accompanies *DCSieve: Sifting Discovered Denial Constraints*.
-For a first run, use the synthetic example below. To check a published result,
-start with [NCVoter at FastADC ε = 0.01](experiments/README.md). The example
-covers ranking, filtering, comparison with golden DCs and plotting.
-
-| Task | Instructions |
-| --- | --- |
-| Prepare benchmark data and inject noise | [Datasets](data/README.md) |
-| Download discovered DCs by dataset | [Constraint archives and coverage](constraints/README.md) |
-| Obtain expert reference constraints | [Golden DCs](constraints/golden/README.md) |
-| Evaluate NCVoter and Hospital, compare scores and vary filtering parameters | [Experiments](experiments/README.md) |
-| Measure downstream repair quality | [HoloClean and Independent](experiments/repair/README.md) |
-
-The core CLI uses up to 30,000 rows and a 10-second timeout per implication
-check by default. For larger inputs, version 0.2.0 samples rows uniformly
-without replacement. Use `--sample-rows 0` to score the entire input.
-The repair wrappers run in separate environments.
+On clean **NCVoter**, DCSieve reduces 512 candidates to seven rules while
+keeping all six expert-curated rules found by the discovery algorithm.
+[Reproduce this result](#reproduce-a-paper-result) or start with the small example below.
 
 ## Quick start
 
-Python 3.13.5 is the version used for the Moriah experiments. Python 3.12 is also supported. The direct dependency versions in `requirements.txt` match the experimental environment.
+Use Python 3.12 or 3.13. The experiments used 3.13.5. The example uses
+[files included in the repository](examples/).
 
-Clone the repository, then create and activate a virtual environment:
+```sh
+git clone https://github.com/itaimanor/DCSieve.git
+cd DCSieve
+```
+
+**Linux or macOS**
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+```
 
 **Windows (CMD)**
 
 ```cmd
-git clone https://github.com/itaimanor/DCSieve.git
-cd DCSieve
 py -3.13 -m venv .venv
-.venv\Scripts\activate
-python -m pip install -e .
+.venv\Scripts\activate.bat
 ```
 
-**Linux/macOS**
+For Python 3.12, replace `3.13` with `3.12`. The remaining commands work on either platform.
 
-```bash
-git clone https://github.com/itaimanor/DCSieve.git
-cd DCSieve
-python3.13 -m venv .venv
-source .venv/bin/activate
+```sh
 python -m pip install -e .
-```
-
-The package depends on NumPy, pandas and Z3 (see [requirements.txt](requirements.txt)). To run straight from the source tree without installing the package, install the dependencies with `python -m pip install -r requirements.txt` and use `python -m dcsieve` instead of `dcsieve`.
-
-Run the included synthetic example:
-
-```bash
 dcsieve run --data examples/toy.csv --constraints examples/constraints.txt --out outputs/toy
 ```
 
-This ranks six multi-predicate DCs, sets aside one single-predicate DC, and retains two DCs with the default threshold and implication settings. The example is small enough to run locally.
+### Check the result
 
-The ranked set is in `outputs/toy/ranking/ranked.csv`; the filtered DC set is in `outputs/toy/filtering/filtered.txt`.
-
-## Commands
-
-| Command | Input | Operation |
-| --- | --- | --- |
-| `dcsieve rank` | Dataset + discovered DC file | Compute scores and rank DCs |
-| `dcsieve filter` | Ranked CSV | Threshold scores and optionally remove implied DCs |
-| `dcsieve run` | Dataset + discovered DC file | Run ranking followed by filtering |
-
-Each command accepts `--help` for its complete options and defaults. The existing script entry points remain available:
-
-```bash
-python rank_only.py --help
-python filter_only.py --help
-python full_pipeline.py --help
-```
-
-### Ranking only
-
-```bash
-dcsieve rank --data examples/toy.csv --constraints examples/constraints.txt --out outputs/ranking
-```
-
-### Filtering a ranked set
-
-```bash
-dcsieve filter --ranking outputs/ranking/ranked.csv --out outputs/filtering
-```
-
-### Full pipeline with parallel workers
-
-```bash
-dcsieve run --data examples/toy.csv --constraints examples/constraints.txt --ranking-workers 4 --filtering-workers 4 --out outputs/parallel -v
-```
-
-## Input formats
-
-### Dataset
-
-Use a CSV file with a header and at least two rows. The default delimiter is a comma. `--delimiter` and `--encoding` can override CSV parsing. Empty fields are treated as missing; the string `NA` is not automatically treated as missing.
-
-### Denial constraints
-
-Use UTF-8 text with one DC per line. A constraint excludes the conjunction of its predicates for two distinct tuples. For example:
+Of the seven input DCs, DCSieve sets aside one single-predicate DC, ranks
+six and keeps two. Open `outputs/toy/filtering/filtered.txt` to see them.
 
 ```text
 !(t0.Group == t1.Group ^ t0.Label != t1.Label)
-!(t0.Group == t1.Group ^ t0.Seq < t1.Seq)
+!(t0.Label == t1.Label ^ t0.Group != t1.Group)
 ```
 
-The first constraint forbids two rows with the same Group but different Label. Two tuple aliases are required. The parser accepts infix comparisons (`==`, `!=`, `<`, `<=`, `>`, `>=`, including common equality aliases), conjunctions separated by `^` or `&`, and named predicates such as `EQ(t0.Group,t1.Group)` and `IQ(t0.Label,t1.Label)`. Quoted string and numeric constants are accepted. Blank lines and lines starting with `#` or `//` are skipped.
+The first rule says that rows in the same group must have the same label.
+The second says that rows with the same label must belong to the same group.
 
-Column names are resolved against the CSV header. Exact names are preferred; nonambiguous case-insensitive names and recognized type suffixes are also supported. DC identifiers reflect their order in the input file. Repeated predicates inside a DC are rejected. Single-predicate DCs are recorded separately and are not scored. The ranking evaluates every ordered pair of distinct tuples in the selected dataset, never a sample of the pairs.
+| File under `outputs/toy/` | What to look for |
+| --- | --- |
+| `ranking/ranked.csv` | DCs 1 and 2 tie for first with `combined_score` ≈ 0.9536. |
+| `ranking/single_predicate.csv` | DC 7 is listed separately. |
+| `filtering/audit.csv` | DCs 3–6 all score zero, so the score filter removes them. |
 
-## Ranking
+### See why a rule is redundant
 
-DCSieve combines Partition Coupling (PC), Subset Reduction (SR), posterior confidence (C), and syntactic succinctness (S):
+DC 3 requires rows with the same group **and code** to agree on the label.
+DC 1 already requires this for every pair in the same group. To see this
+implication in the audit, reuse the ranking and switch off score filtering.
 
-```text
-Q = PC^0.3 * SR^0.3 * C^0.3 * S^0.1
+```sh
+dcsieve filter --ranking outputs/toy/ranking/ranked.csv --filtering-type none --h 1 --out outputs/logic
 ```
 
-Succinctness is `min(1, 4 / distinct_symbol_count)`, where symbols are tuple aliases, attributes, operators and constants of the original resolved DC. Zero in any positively weighted component gives a zero combined score. A deterministic, count-based posterior sampling seed allows reuse of equivalent calculations.
+In `outputs/logic/audit.csv`, DC 3 now has status `implication_removed` and
+`implied_by_source_dc_ids` is `1`. This time five DCs survive.
 
-The `combined_score` column contains the DCSieve score. Rankings are sorted in descending DCSieve score, with source DC ID breaking ties.
+## Run on your own data
 
-### Alternative scores
+Replace the two input paths in `dcsieve run` and choose a fresh output
+directory. Use a CSV with a header and a UTF-8 file with one DC per line.
+You can supply rules in the [example syntax](examples/constraints.txt) or
+HoloClean format from any discovery algorithm.
 
-Add `--all-scores` to `rank` or `run` to export these additional columns in both ranking CSVs. The rows remain ordered by `combined_score`. Each geometric ablation gives **equal weight to each remaining component**, including succinctness when present.
+- **Rank once.** `dcsieve rank` scores each DC using all ordered pairs of
+  distinct rows in a uniform sample of up to 30,000 rows. Use
+  `--sample-rows 0` for all rows.
+- **Reuse the ranking.** `dcsieve filter` uses the largest score gap by default,
+  then checks implication with Z3 using up to two retained DCs. Each check
+  has a 10-second timeout. Use `--h 0` to skip implication.
+- **Keep the metadata.** Leave `ranked.csv` beside `run_settings.json` when
+  reusing a ranking. Check [comparison semantics](docs/cli.md#comparison-semantics)
+  if your data contain missing values or mixed numeric formats.
 
-| CSV column | Components | Mean |
-| --- | --- | --- |
-| `no_pc` | SR, C, S | Geometric, equal weights |
-| `no_sr` | PC, C, S | Geometric, equal weights |
-| `no_confidence` | PC, SR, S | Geometric, equal weights |
-| `no_pc_sr` | C, S | Geometric, equal weights |
-| `combined_geometric_pc_sr_confidence` | PC, SR, C | Geometric, equal weights |
-| `combined_arithmetic_pc_sr_confidence` | PC, SR, C | Arithmetic, equal weights |
-| `combined_arithmetic_pc_sr_confidence_succinctness` | PC, SR, C, S | Arithmetic, weights 0.3, 0.3, 0.3, 0.1 |
+See the [CLI reference](docs/cli.md) for input syntax, scoring, parallel
+workers, thresholds and output files. Run `dcsieve run --help` to list options.
 
-For filtering, the last three columns also accept the aliases `geo3`, `mean3` and `mean4`, respectively. See [Score ablations](experiments/README.md#score-ablations) for evaluating rankings against golden DCs.
+## Reproduce a paper result
 
-```bash
-dcsieve rank --data examples/toy.csv --constraints examples/constraints.txt --all-scores --out outputs/scores
-dcsieve filter --ranking outputs/scores/ranked.csv --score-column combined_score geo3 no_pc no_sr no_confidence no_pc_sr mean3 mean4 --h 0 --out outputs/score_comparison
+Run this command from the repository root after installation.
+
+```sh
+python -m experiments.reproduce_ncvoter
 ```
 
-### Principal options
+This downloads and verifies the inputs for clean NCVoter (FastADC ε = 0.01),
+uses the first 15,000 rows and checks the ranking and filtering results
+against Section 5.2. Allow about 100 MB of downloads and a few minutes.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--histogram-backend` | `global_evidence` | Exact evidence counting method |
-| `--sample-rows` | `30000` | Maximum rows to score. Smaller datasets use every row. Use `0` for all rows. |
-| `--sample-type` | `random` | Random or top rows |
-| `--seed` | `42` | Tuple sampling and posterior simulation |
-| `--mc-draws` | `100000` | Posterior Monte Carlo draws |
-| `--prior-alpha`, `--prior-beta` | `1`, `1` | Beta prior |
-| `--alpha` | `0.05` | Posterior upper-tail probability |
-| `--suppression-threshold` | `0` | Positive values permit an approximation (PC and SR replaced by suppression below the threshold) |
-| `--max-predicates` | Unset | Optional maximum predicates per DC; rejects larger DCs rather than skipping them |
-| `--order-mode` | `auto` | Numeric or lexicographic ordering inferred per connected comparison component |
-| `--workers` | `1` | Number of workers |
-| `--workers-type` | `multiprocessing` for ranking | Processes or threads |
+The check prints `PASS` if it reproduces the result. FastADC found six of
+the eight eligible golden DCs. All six occupy ranks 1–6 and survive
+filtering. Average precision is 1, filtered precision is 6/7 and recall
+among the discovered goldens is 1.
+See `outputs/ncvoter_check/evaluation/metrics.json` for the measurements.
+To repeat the check, add `--out outputs/ncvoter_repeat` or use another new directory.
 
-### Evidence backends
+| Paper section | What you can run or inspect |
+| --- | --- |
+| §5.1 · Inputs | [Datasets and noise](data/README.md), [discovered DCs](constraints/README.md) and [golden DCs](constraints/golden/README.md) |
+| §5.2 · Ranking and filtering | [NCVoter](experiments/README.md#ncvoter) and [Hospital](experiments/README.md#hospital) step by step |
+| §5.3 · Data repair | [HoloClean and MuSe-Independent](experiments/repair/README.md) in separate environments |
+| §5.4 · Runtime and sampling | [Constraint sets and sampling instructions](constraints/README.md#runtime-and-sampling) |
+| §5.5 · Design choices | [Score ablations](experiments/README.md#score-ablations) and [filter settings](experiments/README.md#parameter-sensitivity) |
 
-All three backends count the same ordered, distinct tuple pairs; they differ only in how the exact evidence is constructed and reused.
-
-- `global_evidence` (default): builds a shared sparse evidence histogram and projects it onto individual DCs. Large predicate unions or observed-pattern counts trigger exact grouping/splitting rather than truncated counts. Workers reuse the prepared evidence; process-based workers may hold copies in their own memory.
-- `per_dc`: computes per-DC histograms with batching and bounded caching.
-- `indexed_evidence`: groups compatible same-column comparisons. Cases that exceed the indexed limits or require unsupported predicate shapes fall back to the exact global backend.
-
-Use `--evidence-max-predicates`, `--evidence-max-patterns`, `--block-rows`, `--max-pair-cells` and cache options to control memory and grouping. The predicate-union grouping target does not reject a single wider DC. `--sample-rows` and a positive `--suppression-threshold` are separate, optional approximations; switching the histogram backend is not.
-
-There is no default user-imposed DC-length limit. To require at most nine predicates per DC, for example:
-
-```bash
-dcsieve rank --data examples/toy.csv --constraints examples/constraints.txt --max-predicates 9 --out outputs/limited
-```
-
-Ranking uses dense truth/support histograms with 2^k entries for a k-predicate DC, and subset/partition scoring also grows exponentially. Wide DCs can therefore exhaust memory or take a long time even without a user-imposed limit. The implementation rejects widths that cannot be represented by its packed masks or array indices.
-
-## Filtering
-
-See [Parameter sensitivity](experiments/README.md#parameter-sensitivity) for examples varying the threshold and implication bound on a saved ranking.
-
-By default, DCSieve selects a threshold using the largest drop in the positive scores, including the final drop to zero. If gaps tie, it chooses the last maximizing position. It then considers the surviving DCs in descending score order and keeps a DC unless it is implied by a group of previously retained DCs with at most `h` members.
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--score-column` | `combined_score` | Score to filter; alternative score aliases include `geo3`, `mean3`, `mean4` when exported |
-| `--filtering-type` | `gap` | `gap`, fixed `combined` threshold, `individual` measure thresholds, or `none` (no score filtering) |
-| `--threshold` | `0.5` | Combined mode keeps positive scores at or above this value |
-| `--h` | `2` | Bound on implication premise size; use `0` to disable SMT |
-| `--group-strategy` | `maximal` | Test groups of size min(h, accepted count); `all` also tests smaller sizes |
-| `--smt-timeout-ms` | `10000` | Timeout for each solver check; `0` means unlimited |
-| `--column-types` | Inferred | Override column sorts: `real`, `int`, `string`, `bool` |
-| `--workers-type` | `threading` for filtering | Threads or processes |
-
-For example, to select a manual threshold and disable implication pruning:
-
-```bash
-dcsieve filter --ranking outputs/ranking/ranked.csv --filtering-type combined --threshold 0.2 --h 0 --out outputs/threshold_only
-```
-
-A solver result of unknown is not evidence of implication: the DC is kept if no other premise group proves it redundant. Implication witnesses, executed check counts and unknown counts are recorded in the audit results.
-
-For standalone filtering, a ranked CSV needs a `constraint` column and the requested numeric score columns.
-
-## Comparison semantics
-
-Every ranking backend uses the same predicate semantics.
-
-| Aspect | Scoring on CSV data | Logical implication (Z3) |
-| --- | --- | --- |
-| Equality / inequality | Exact, case-sensitive text comparison (no numeric coercion) | Equality / inequality in the inferred or supplied logical sort |
-| Ordering | Numeric floating-point comparison or lexicographic text comparison | Numeric order on Int/Real or lexicographic order on String |
-| Missing values | A predicate with either operand missing is false, including inequality | No missing-value model; NULL constants are rejected |
-| Constants | Text form for equality or lexicographic comparisons; numeric value for eligible numeric ordering | Value in the selected sort |
-
-For ranking, `--order-mode auto` (default) chooses numeric ordering per connected comparison component only when all nonmissing values of its compared columns are numeric-compatible and no string constant requires text ordering. This is inferred from the selected tuples and the entire scored DC set, before evidence is built. Otherwise the component uses lexicographic ordering. `--order-mode string` uses lexicographic order. `--order-mode numeric` requires numeric-compatible values in ordered columns; a nonnumeric literal does not qualify for numeric ordering. Equality stays textual in all three modes.
-
-For implication, the solver operates over typed domains, not over the observed CSV or a finite set of values. Columns connected by comparisons share a sort. Ordering defaults to real numbers or strings according to the ordering mode; equality-only columns default to strings, with constants and explicit `--column-types` annotations able to determine other sorts. Explicit string ordering uses string values for numeric or Boolean literals in string-typed components.
-
-Keep a DCSieve-generated ranking next to its `run_settings.json`: the metadata contains the resolved column names and inferred ordering modes, so the filter can reuse them. With no ranking metadata, standalone filtering defaults to numeric ordering for ordered columns unless specified otherwise. The filter records its effective column sorts.
-
-**Important:** CSV text equality and typed SMT equality are not universally interchangeable. For instance, `01` and `1` are different text values but equal in a numeric SMT domain. Missing CSV fields are not modeled by the solver, and floating-point comparisons in ranking are not exact real arithmetic. Normalize numeric representations and use well-defined, consistent logical types for data intended for SMT pruning, or use `--h 0` when such semantics cannot be assumed. Auto ordering and the shared metadata ensure consistent ordering selection across backends and the pipeline; they do not eliminate these differences between empirical scoring and symbolic implication.
-
-## Outputs
-
-Each run creates its own output directory. Existing files are not overwritten unless `--override` is supplied. For the full pipeline:
-
-```text
-outputs/toy/
-├── ranking/
-│   ├── ranked.csv
-│   ├── ranked_detailed.csv
-│   ├── single_predicate.csv
-│   ├── run_settings.json
-│   ├── runtime.csv
-│   └── runtime.json
-├── filtering/
-│   ├── filtered.csv
-│   ├── filtered.txt
-│   ├── removed.csv
-│   ├── removed.txt
-│   ├── audit.csv
-│   ├── run_settings.json
-│   ├── runtime.csv
-│   └── runtime.json
-├── runtime.csv
-└── runtime.json
-```
-
-Detailed ranking outputs include suppression, all component scores, violation counts, ordered pair counts, cache status and per-DC timings. Filter audit rows include the decision, threshold, source IDs of implication witnesses, and SMT timing and status information. Multiple filtering scores produce a set of CSV and TXT files for each selected score.
-
-Run-settings files record the effective configuration and available library versions. Parallel worker timings are cumulative and can exceed wall-clock time; shared evidence construction is recorded separately from per-DC histogram access. See the timing notes in the runtime JSON files.
-
-## Citation
-
-If you use DCSieve, please cite *DCSieve: Sifting Discovered Denial Constraints*
-by Itai Manor, Nadav Navon, Felix Naumann, Benny Kimelfeld and Amir Gilad.
-See [CITATION.cff](CITATION.cff) for the software citation.
+The [experiment guide](experiments/README.md#scope) explains which results
+the code reproduces and where the linked paper differs.
 
 ## Tests
 
-Correctness and regression tests are in [tests/](tests/), separate from the implementation. No additional test dependency is needed.
+Run the [test suite](tests/) locally without downloading benchmark data.
 
-```bash
+```sh
 python -m unittest discover -s tests -v
 ```
 
-Tests compare exact histograms with independent tuple-pair enumeration, check the combined score and threshold logic, exercise real SMT implication and conservative unknown handling, compare ranking scores with a fixed reference from the existing Q4 implementation, and check consistency across backends and worker configurations. They also verify the CLI and the ranking/filtering column-type handoff.
+## Citation
 
-The exact direct dependency versions in [requirements.txt](requirements.txt) match the Moriah experimental environment. [requirements-tested.txt](requirements-tested.txt) records the transitive dependencies of the local validation environment as well; the historical Moriah transitive versions were not collected.
-
-### Continuous integration
-
-GitHub Actions runs the same tests automatically on pushes and pull requests.
-The [test workflow](.github/workflows/tests.yml) installs DCSieve in clean
-Linux (Python 3.13.5 and 3.12) and Windows (Python 3.13.5) environments, runs
-the correctness and regression suite, and executes the installed command on
-the synthetic example. It can also be triggered manually from the
-[Actions tab](https://github.com/itaimanor/DCSieve/actions/workflows/tests.yml).
-
-The workflow does not execute the full experimental evaluation, download
-research datasets, or require access to the cluster.
+Itai Manor, Nadav Navon, Felix Naumann, Benny Kimelfeld and Amir Gilad.
+[*DCSieve: Assessing and Sifting Discovered Denial Constraints*](full_version.pdf).
+See [CITATION.cff](CITATION.cff) for the software citation.

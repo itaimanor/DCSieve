@@ -3,11 +3,18 @@
 | Method | Repair operation | Evaluation unit |
 | --- | --- | --- |
 | [HoloClean](holoclean/README.md) | Update individual cells | Cell |
-| [Independent](independent/README.md) | Delete a minimum set of tuples covering the conflicts | Tuple |
+| [MuSe-Independent](independent/README.md) | Delete a minimum set of tuples covering the conflicts | Tuple |
 
 Use the same dirty CSV, aligned clean reference and DC set for both methods.
 The clean table supplies evaluation labels. A cell-level F1 and a tuple-level F1
 measure different events and should be compared within each method.
+
+Section 5.3 compares the full discovered set with the outputs of DCSieve and
+Atomicity. Its 114 configurations count noise seeds separately. For six
+datasets we use two discovery settings, three noise rates and three seeds
+(108 configurations). Flight-short and Hospital-1k add three settings each.
+The separate size-matched comparison uses five configurations with each of
+the two systems. These wrappers take the chosen DC files as inputs.
 
 ## Inputs
 
@@ -38,13 +45,13 @@ HoloClean requires at least one DC.
 
 ## Reading the repair results
 
-| Measure | HoloClean · `summary.csv` | Independent · `set_results_detailed.csv` |
+| Measure | HoloClean · `summary.csv` | MuSe-Independent · `set_results_detailed.csv` |
 | --- | --- | --- |
 | F1 | `repair_f1` | `deletion_f1` |
 | Harm | `harm_rate` | `clean_tuple_damage_rate` |
 | Net benefit | `net_wrong_cell_reduction` | `tp_deleted_corrupt` minus `fp_deleted_clean` |
 
-Net benefit counts correct changes minus harmful changes. Independent also
+Net benefit counts correct changes minus harmful changes. MuSe-Independent also
 reports `net_tuple_utility`, which divides this count by the total number of
 input tuples. Use the count for absolute comparisons. Both have the same sign.
 

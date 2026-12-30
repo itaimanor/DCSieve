@@ -49,21 +49,27 @@ def convert(source):
     return ("\n".join(result) + "\n").encode("utf-8")
 
 
+def download_verified(name):
+    """Return one converted golden set after checking its size and SHA-256."""
+    count, expected = REFERENCES[name]
+    url = SOURCE + name
+    print("Downloading " + url, flush=True)
+    with urlopen(url, timeout=60) as response:
+        data = convert(response.read().decode("utf-8-sig"))
+    if len(data.splitlines()) != count or hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"{name}: converted DCs differ from the experimental reference")
+    print(f"Verified {name}: {count} DCs", flush=True)
+    return data
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path,
                         default=Path(__file__).resolve().parent / "golden")
     args = parser.parse_args()
     outputs = {}
-    for name, (count, expected) in REFERENCES.items():
-        url = SOURCE + name
-        print("Downloading " + url, flush=True)
-        with urlopen(url, timeout=60) as response:
-            data = convert(response.read().decode("utf-8-sig"))
-        if len(data.splitlines()) != count or hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError(f"{name}: converted DCs differ from the experimental reference")
-        outputs[f"{name}_holoclean.txt"] = data
-        print(f"Verified {name}: {count} DCs", flush=True)
+    for name in REFERENCES:
+        outputs[f"{name}_holoclean.txt"] = download_verified(name)
 
     args.out.mkdir(parents=True, exist_ok=True)
     for name, data in outputs.items():
